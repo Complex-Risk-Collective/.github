@@ -51,6 +51,36 @@ conda env create -f multi-haz.yml && conda activate multi-haz
    python hazard_maps.py --flag_dir <PATH>/hazard_flags --out_dir <PATH>/hazard_maps
    ```
 
-5. **Co-occurrence**: next step, not written yet.
+5. **Co-occurrence**:
+   Which hazards occur together, per month (P(B|A) and likelihood multiplication factor).
+
+   ```bash
+   python hazard_cooccurrence.py --flag_dir <PATH>/hazard_flags
+   ```
+
+6. **Hazards vs outages**:
+   Outage risk per hazard and per hazard pair, using EAGLE-I on the same grid.
+
+   ```bash
+   python hazard_outages.py --flag_dir <PATH>/hazard_flags --eagle_file <gridded EAGLE-I .nc>
+   ```
+
+7. **Multi-hazard event database** (MYRIAD method):
+   Builds single-hazard events, links between them and multi-hazard sets, plus
+   hourly gridded labels. Rules are in `events.yml`; how it works and how to use it
+   for a learned model is in `EVENTS.md`.
+
+   ```bash
+   python events.py --flag_dir <PATH>/hazard_flags --out_dir <PATH>/events
+   ```
+
+8. **Event plots**:
+   Summaries (events per hazard and per day, hazard combinations, which hazard
+   follows which, event sizes), a map of where multi-hazard events occur, and a
+   map + timeline card (and GIF) for the largest multi-hazard sets.
+
+   ```bash
+   python event_plots.py --events_dir <PATH>/events
+   ```
 
 

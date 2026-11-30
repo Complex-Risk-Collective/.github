@@ -244,15 +244,16 @@ def run(flag_dir, out_dir, metrics=("days", "frac"), boundaries=None):
 
 
 if __name__ == "__main__":
-    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V2"
+    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V3_do_not_use"
     p = argparse.ArgumentParser()
     p.add_argument("--flag_dir", default=f"{PATH}/hazard_flags")
-    p.add_argument("--out_dir", default=f"{PATH}/hazard_maps")
+    p.add_argument("--out_dir", default=f"{PATH}/hazard_flags/hazard_maps")
     p.add_argument("--metrics", nargs="+", default=["days", "frac"],
                    choices=list(METRIC_LABEL))
     p.add_argument("--boundaries", default="census",
                    help="'census' (download US state outlines once, cached in "
                         "out_dir), a local shapefile/GeoJSON, or '' for none")
     a = p.parse_args()
+
     
     run(a.flag_dir, a.out_dir, metrics=a.metrics, boundaries=a.boundaries)

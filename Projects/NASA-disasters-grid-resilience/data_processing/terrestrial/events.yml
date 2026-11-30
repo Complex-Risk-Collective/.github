@@ -1,0 +1,61 @@
+# Event and linking rules for events.py (multi-hazard event database).
+#
+# Input is the output of hazard_flags.py: hourly flags per hazard on the 50 km
+# grid (1 present, 0 absent, -1 no data). Hazard *definitions* (variables,
+# thresholds) stay in hazards.yml; this file only says how flagged cell-hours
+# are grouped into events and how events are linked.
+#
+# All times are in hours (the flag time step). See EVENTS.md.
+
+# Which flags to use: "hazards" (kind = hazard, as in hazard_count),
+# "all" (also context flags such as convective_storm), or a list of names.
+include: hazards
+exclude: [low_visibility]   # flags not used for events (mostly fog over the ocean)
+
+# ---------------------------------------------------------------------------
+# 1. Single-hazard events: flagged cell-hours that touch in space and time
+# ---------------------------------------------------------------------------
+events:
+  spatial_connectivity: 8   # 8 = cells touching at edges or corners, 4 = edges only
+  allow_drift: true         # a cell at hour t joins neighbours at t-1 / t+1,
+                            # so a moving storm stays one event
+  defaults:                 # any of these can be overridden per hazard below,
+                            # as can spatial_connectivity, allow_drift and
+                            # split_daily_at_utc (cut events at this UTC hour each day)
+    gap_hours: 1            # fill breaks of up to this many hours in a cell
+                            # (absent or no data) so an event does not split
+    min_cells: 1            # minimum footprint (distinct grid cells)
+    min_cell_hours: 2       # minimum number of flagged cell-hours
+    min_duration_hours: 1   # minimum time from first to last flagged hour
+  per_hazard:               # overrides of the defaults, per hazard
+    heat:                   # heat index drops at night: bridge the night so a
+      gap_hours: 18         # multi-day heat episode stays one event
+      min_duration_hours: 3
+    freeze:                 # cold nights: keep each night its own event
+      gap_hours: 6          # (18 h joined every night into month-long events)
+      min_duration_hours: 3
+    lightning:              # (context flag now; used only with include: all)
+                            # summer storms touch each other every afternoon and
+      min_cell_hours: 3     # chain into the night and the next day: one lightning
+      gap_hours: 0          # "event" grew to 1,400 cells over 6 days. Cut events at
+      split_daily_at_utc: 15  # the daily convective minimum (~15 UTC = 10 am CDT)
+    heavy_rain_72h:         # a 72-h total stays on for days, so nearby rain
+      gap_hours: 0          # systems overlap; keep their joins as tight as possible
+      allow_drift: false
+      spatial_connectivity: 4
+
+# ---------------------------------------------------------------------------
+# 2. Links and multi-hazard events
+# ---------------------------------------------------------------------------
+# Two events of different hazards are linked when they are in the same grid cell
+# in the same hour. Linked events form a group; a group with >= 2 hazard types
+# is a multi-hazard (MH) event.
+linking:
+  lag_hours:                # the only lagged link: rain first, flood later, same cell
+    heavy_rain_72h:
+      flash_flood: 24
+  background:               # states that stay on for days: they never join events
+    [heavy_rain_72h, heat]  # into a group (they would link storms days apart), but
+                            # are attached to, and listed with, the MH events they touch
+  split_quiet_hours: 24     # split a group where none of its events is active for
+                            # more than 24 h; null = off. A case can override it.

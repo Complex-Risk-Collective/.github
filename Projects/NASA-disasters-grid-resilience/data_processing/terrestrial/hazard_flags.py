@@ -193,12 +193,23 @@ def summarize(flags, date_tag):
     return rows
 
 
-def run(daily_dir, out_dir, config=DEFAULT_CONFIG, pattern="weather_*_*.nc", overwrite=False):
+def run(daily_dir, out_dir, config=DEFAULT_CONFIG, pattern="weather_*_*.nc", overwrite=False,
+        ranges=None):
+    """ranges: list of (start, end) days (YYYY-MM-DD, inclusive); None = all files."""
     os.makedirs(out_dir, exist_ok=True)
     cfg = load_config(config)
     cfg["_path"] = os.path.abspath(config)
     shutil.copy(config, os.path.join(out_dir, "hazards_used.yml"))   # record of the definitions
     files = sorted(glob.glob(os.path.join(daily_dir, pattern)))
+    if ranges:
+        def in_ranges(fp):
+            m = re.search(r"_(\d{8})\.nc$", fp)
+            if not m:
+                return False
+            d = pd.Timestamp(m.group(1))
+            return any(pd.Timestamp(a) <= d <= pd.Timestamp(b) for a, b in ranges)
+        files = [f for f in files if in_ranges(f)]
+        print(f"{len(files)} daily files in " + ", ".join(f"{a}..{b}" for a, b in ranges))
     if not files:
         raise FileNotFoundError(f"No files matching {pattern} in {daily_dir}")
 
@@ -241,6 +252,13 @@ if __name__ == "__main__":
     p.add_argument("--out_dir", default=f"{PATH}/hazard_flags")
     p.add_argument("--config", default=DEFAULT_CONFIG, help="hazard definitions (YAML)")
     p.add_argument("--overwrite", action="store_true")
+    p.add_argument("--start", help="first day, YYYY-MM-DD")
+    p.add_argument("--end", help="last day, YYYY-MM-DD (inclusive)")
+    p.add_argument("--range", nargs=2, action="append", metavar=("START", "END"),
+                   help="day range, YYYY-MM-DD YYYY-MM-DD; repeat for several ranges")
     a = p.parse_args()
 
-    run(a.daily_dir, a.out_dir, config=a.config, overwrite=a.overwrite)
+    ranges = list(a.range or [])
+    if a.start or a.end:
+        ranges.append((a.start or "1900-01-01", a.end or "2100-12-31"))
+    run(a.daily_dir, a.out_dir, config=a.config, overwrite=a.overwrite, ranges=ranges or None)

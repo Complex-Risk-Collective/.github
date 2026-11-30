@@ -1,0 +1,85 @@
+# Known events to look for in the hazard flags and the event database
+# (event_cases.py). Times are UTC. bbox is the area to search, in degrees.
+# A moving system can use `segments` instead of one start/end/bbox: a list of
+# {start, end, bbox}, each searched only during its own time window.
+# expected: hazards that should show up if hazards.yml captures the event
+# (lightning is a context flag now, so it is not listed).
+#
+# Days to process first (pipeline.py -> hazard_flags.py -> events.py):
+#   houston_derecho_2024   2024-05-15 .. 2024-05-18
+#   heat_*_jun2024         2024-06-01 .. 2024-06-30
+#   debby_2024             2024-08-03 .. 2024-08-11
+#   maine / nh storms      2024-08-13 .. 2024-08-17
+
+cases:
+  houston_derecho_2024:
+    title: Houston derecho
+    # formed over central/east Texas mid-afternoon May 16 (CDT), hit Houston in the
+    # evening, offshore before dawn May 17: ~20 UTC May 16 to ~10 UTC May 17
+    start: 2024-05-16T18:00
+    end: 2024-05-17T12:00
+    bbox: {lat: [28.5, 31.8], lon: [-98.0, -92.5]}
+    expected: [wind_storm, wind_gust, hail]
+    notes: >
+      Straight-line winds up to ~100 mph (measured max 78 mph); >1 million customers
+      out. RTMA gust is a top-of-hour value, so wind_gust may miss the peak;
+      wind_storm (VIL density) is the radar proxy.
+
+  heat_southwest_jun2024:
+    title: June 2024 heat, Southwest
+    start: 2024-06-01T00:00
+    end: 2024-06-16T23:00
+    bbox: {lat: [31.0, 38.0], lon: [-118.5, -103.0]}
+    expected: [heat]
+    notes: >
+      Record-warm June in Arizona and New Mexico. Dry heat: the heat index is close
+      to air temperature, so the 40.6 C (105 F) heat-index threshold should still trip.
+
+  heat_east_jun2024:
+    title: June 2024 heat dome, Midwest and Northeast
+    start: 2024-06-16T00:00
+    end: 2024-06-24T23:00
+    bbox: {lat: [36.0, 47.0], lon: [-95.0, -67.0]}
+    expected: [heat]
+    notes: >
+      Heat indices ~95-105 F; many places may stay below the 105 F threshold.
+      If heat is weak here, consider a lower or a percentile-based threshold.
+
+  debby_2024:
+    title: Hurricane Debby
+    # The search area follows the track (segments overlap a few hours):
+    # rain in FL from Aug 4; FL landfall (Steinhatchee) morning Aug 5; slow over
+    # GA/SC Aug 6-7; SC landfall night of Aug 7 (early Aug 8 UTC); NC Aug 8;
+    # Mid-Atlantic and Northeast Aug 9; Quebec Aug 10.
+    segments:
+      - {start: 2024-08-04T00:00, end: 2024-08-06T06:00, bbox: {lat: [25.0, 32.0], lon: [-85.5, -79.5]}}
+      - {start: 2024-08-05T18:00, end: 2024-08-08T12:00, bbox: {lat: [30.0, 35.5], lon: [-84.0, -76.0]}}
+      - {start: 2024-08-08T00:00, end: 2024-08-09T18:00, bbox: {lat: [33.5, 41.0], lon: [-81.5, -74.0]}}
+      - {start: 2024-08-09T06:00, end: 2024-08-10T18:00, bbox: {lat: [39.0, 45.5], lon: [-78.5, -69.5]}}
+    expected: [heavy_rain_72h, flash_flood, wind_gust]
+    notes: >
+      Multi-day rain > 10 in (250 mm) in FL, GA and the Carolinas; flash flooding up
+      the East Coast. Tornadoes possible (rotation).
+
+  maine_storms_aug14_2024:
+    title: Western Maine storms
+    # NCEI Storm Events episode 196213: 1 in hail, 50 kt gusts, trees and lines down
+    # 17:45-19:35 EST Aug 14 = 22:45 UTC Aug 14 - 00:35 UTC Aug 15
+    start: 2024-08-14T20:00
+    end: 2024-08-15T03:00
+    bbox: {lat: [43.8, 45.4], lon: [-70.8, -69.3]}
+    expected: [hail, wind_storm, wind_gust]
+    notes: >
+      Small, short storms (few towns). At 50 km and hourly steps they may cover only
+      1-2 cells for 1-2 hours. wind_gust (RTMA, top of the hour) may miss 50 kt gusts.
+
+  nh_storms_aug15_2024:
+    title: New Hampshire storms
+    # NCEI Storm Events episode 196214: hail up to 1.75 in, 50 kt gusts
+    # 12:10-19:25 EST Aug 15 = 17:10 UTC Aug 15 - 00:25 UTC Aug 16
+    start: 2024-08-15T15:00
+    end: 2024-08-16T03:00
+    bbox: {lat: [42.4, 44.1], lon: [-72.8, -70.8]}
+    expected: [hail, wind_storm, wind_gust]
+    notes: >
+      Strong shear under an upper low; storms moved from central to southern NH.

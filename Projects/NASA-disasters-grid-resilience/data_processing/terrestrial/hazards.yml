@@ -47,10 +47,6 @@ hazards:
     conditions:
       - {var: RotationTrackML60min_00.50, op: ">=", threshold: 15.0, validity: mrms}
 
-  lightning:
-    description: CG flash density (15-min avg) > 0
-    conditions:
-      - {var: NLDN_CG_015min_AvgDensity_00.00, op: ">", threshold: 0.0, validity: mrms}
 
   flash_flood:
     description: rain >= 100% of flash-flood guidance OR 1-h rain ARI >= 10 yr
@@ -89,6 +85,13 @@ hazards:
       - {var: vis_frac_lt1km, op: ">=", threshold: 0.25, validity: rtma}
 
 context:
+  lightning:            # moved from hazards: "> 0" fires for every thunderstorm, so
+                        # lightning + any other flag made almost every summer storm
+                        # multi-hazard (97% of MH events, Aug 4-16 2024). Kept as a
+                        # thunderstorm indicator; not counted, not used by events.py.
+    description: CG flash density (15-min avg) > 0
+    conditions:
+      - {var: NLDN_CG_015min_AvgDensity_00.00, op: ">", threshold: 0.0, validity: mrms}
   convective_storm:
     description: composite reflectivity >= 50 dBZ
     conditions:
