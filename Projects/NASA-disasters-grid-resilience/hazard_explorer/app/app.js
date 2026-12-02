@@ -53,7 +53,11 @@ const isDark = () => {
   return t ? t === 'dark' : darkQuery.matches;
 };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const slotColor = (slot) => SLOTS[isDark() ? 'dark' : 'light'][(slot - 1) % 8];
+// slot 0 is ink, for disruption data: drawn dashed so it never competes with the hazard colours
+const slotColor = (slot) => (slot ? SLOTS[isDark() ? 'dark' : 'light'][(slot - 1) % 8] : css('--ink'));
+const keyStyle = (v, px = 3) => (v.color_slot
+  ? `background:${slotColor(v.color_slot)};height:${px}px`
+  : `background:transparent;height:0;border-top:${px}px dashed ${slotColor(0)}`);
 
 function rgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
@@ -125,16 +129,39 @@ const cellLatLon = (c) => [S.centers[c * 2 + 1], S.centers[c * 2]];
 
 // ------------------------------------------------------------------ loading
 
+// Where the built data lives: app/data/ by default, or any URL given as ?data=https://…/ (for a shared host).
+const DATA = (() => {
+  const d = new URLSearchParams(location.search).get('data') || 'data/';
+  return d.endsWith('/') ? d : d + '/';
+})();
+
+// Always revalidate: simple servers send no cache headers, so browsers would otherwise reuse stale data after a
+// rebuild. Unchanged files cost a 304 reply.
+const getData = (url) => fetch(url, { cache: 'no-cache' });
+
 async function fetchBin(url, Type) {
-  const r = await fetch(url);
+  const r = await getData(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return new Type(await r.arrayBuffer());
+  let buf = await r.arrayBuffer();
+  const head = new Uint8Array(buf, 0, 2);
+  if (head[0] === 0x1f && head[1] === 0x8b) {  // gzip (unless the server already decoded it)
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('this browser cannot unpack gzip data (needs Chrome 80+, Safari 16.4+ or Firefox 113+)');
+    }
+    try {
+      buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    } catch (e) {
+      throw new Error(`could not unpack ${url.split('/').pop()} (${e.name}: ${e.message})`);
+    }
+  }
+  if (buf.byteLength % Type.BYTES_PER_ELEMENT) throw new Error(`${url.split('/').pop()} has an unexpected size (${buf.byteLength} bytes)`);
+  return new Type(buf);
 }
 
 async function init() {
   try {
-    S.events = await (await fetch('data/events.json')).json();
-    S.states = await (await fetch('data/states.json')).json();
+    S.events = await (await getData(DATA + 'events.json')).json();
+    S.states = await (await getData(DATA + 'states.json')).json();
   } catch (e) {
     $('#loading').textContent = 'No data found. Run build_data.py first (see README.md).';
     return;
@@ -149,7 +176,7 @@ async function init() {
   if (S.events.some((e) => e.event_id === hash.get('event'))) sel.value = hash.get('event');
   sel.addEventListener('change', () => loadEvent(sel.value));
   wireStaticControls();
-  await loadEvent(sel.value);
+  if (!(await loadEvent(sel.value))) return;
   if (hash.has('cell')) S.pinned = +hash.get('cell');
   if (hash.get('view') === 'fields') setView('fields');
   if (hash.has('t')) setT(+hash.get('t'));
@@ -162,24 +189,47 @@ const writeHash = debounce(() => {
   history.replaceState(null, '', '#' + p);
 }, 250);
 
+// Returns true when the event loaded; on failure the loading overlay shows what went wrong.
 async function loadEvent(id) {
   stopPlay();
   const loading = $('#loading');
   loading.hidden = false;
   loading.textContent = 'Loading…';
-  const base = `data/${id}/`;
-  const man = await (await fetch(base + 'manifest.json')).json();
-  const data = {};
+  try {
+    await loadEventData(id, loading);
+    return true;
+  } catch (e) {
+    console.error(e);
+    loading.replaceChildren(h('div', { class: 'load-error' },
+      h('b', { text: `Couldn't load ${id}.` }), h('div', { text: e.message }),
+      h('div', { class: 'small muted', text: navigator.userAgent }),
+      h('div', { class: 'row' }, h('span', { text: 'Try another event:' }),
+        ...S.events.filter((ev) => ev.event_id !== id).map((ev) => h('button', { text: ev.title, onclick: () => {
+          $('#event-select').value = ev.event_id; loadEvent(ev.event_id).then((ok) => ok && render());
+        } })))));
+    return false;
+  }
+}
+
+async function loadEventData(id, loading) {
+  const base = `${DATA}${id}/`;
+  const man = await (await getData(base + 'manifest.json')).json();
+  if (man.variables.some((v) => !v.definition)) {
+    throw new Error('This event was built by an older build_data.py (no hazard definitions). Rebuild it with: python build_data.py ' + id);
+  }
+  const data = {}, regions = {};
   for (const [i, v] of man.variables.entries()) {
     loading.textContent = `Loading ${v.label} (${i + 1}/${man.variables.length})…`;
     data[v.key] = await fetchBin(base + v.file, Float32Array);
+    if (v.region_file) regions[v.key] = await fetchBin(base + v.region_file, Uint8Array);
   }
   Object.assign(S, {
-    man, vars: man.variables, byKey: Object.fromEntries(man.variables.map((v) => [v.key, v])), data,
+    man, vars: man.variables, byKey: Object.fromEntries(man.variables.map((v) => [v.key, v])), data, regions,
     T: man.n_hours, NX: man.grid.nx, NY: man.grid.ny, N: man.grid.nx * man.grid.ny,
     inConus: await fetchBin(base + 'in_conus.u8', Uint8Array),
     corners: await fetchBin(base + 'cells_lonlat.f32', Float32Array),
-    exceed: {}, cellThr: {}, varCount: {}, varTotal: {}, rules: [], pinned: null, selEpisode: null, t: 0,
+    exceed: {}, rawEx: {}, windowed: {}, cellThr: {}, varCount: {}, varTotal: {}, varEpisodes: {},
+    rules: [], pinned: null, selEpisode: null, t: 0,
   });
   S.ramps = {};
   S.scales = Object.fromEntries(S.vars.map((v) => [v.key, scaleFor(v)]));
@@ -206,24 +256,52 @@ async function loadEvent(id) {
 
 // ------------------------------------------------------------------ config
 
+// A variable's settings as its registry definition states them (what "modified" is measured against).
+function definitionConfig(v) {
+  const d = v.definition, t = d.threshold;
+  return {
+    enabled: true, mode: t.type === 'percentile' ? 'pct' : 'abs', value: t.value ?? v.threshold, pct: t.percentile ?? 99,
+    floor: t.floor ?? null, direction: t.op, windowH: d.time_window_h, windowStat: d.time_stat,
+    mergeGapH: d.merge_gap_h, minDurH: d.min_duration_h,
+  };
+}
+
+const isHazard = (v) => v.family !== 'disruption';
+
 function defaultConfig() {
-  const keys = S.vars.map((v) => v.key);
-  const rules = [{ name: 'Any two hazards', enabled: true, hazards: keys, minCount: 2, mustInclude: '', radiusKm: 100, windowH: 3, anchor: true }];
-  if (S.byKey.space_weather) {
-    rules.push({ name: 'Space weather + a terrestrial hazard', enabled: true, hazards: keys, minCount: 2,
+  const hazards = S.vars.filter(isHazard).map((v) => v.key);
+  const rules = [{ name: 'Any two hazards', enabled: true, hazards, minCount: 2, mustInclude: '', radiusKm: 100, windowH: 3, anchor: true }];
+  if (S.byKey.space_weather && hazards.length > 1) {
+    rules.push({ name: 'Space weather + another hazard', enabled: true, hazards, minCount: 2,
       mustInclude: 'space_weather', radiusKm: 150, windowH: 6, anchor: true });
   }
-  const bg = (S.vars.find((v) => v.family === 'terrestrial') || S.vars[0] || {}).key || '';
+  for (const v of S.vars.filter((x) => !isHazard(x))) {
+    rules.push({ name: `Hazard near ${v.short.toLowerCase()}`, enabled: true, hazards: [...hazards, v.key], minCount: 2,
+      mustInclude: v.key, radiusKm: 50, windowH: 3, anchor: true });
+  }
+  const bg = (S.vars.find((v) => v.family === 'terrestrial') || S.vars.find(isHazard) || S.vars[0] || {}).key || '';
   return {
-    version: 1, event_id: S.man.event_id, conusOnly: true, bg,
-    vars: Object.fromEntries(S.vars.map((v) => [v.key, { enabled: true, mode: 'abs', value: v.threshold, pct: 99, floor: null, direction: v.direction }])),
+    version: 2, event_id: S.man.event_id, conusOnly: true, bg,
+    vars: Object.fromEntries(S.vars.map((v) => [v.key, definitionConfig(v)])),
     rules,
   };
 }
 
+// Which of a variable's settings differ from its definition, e.g. ['threshold', 'merge_gap'].
+function changedFields(key) {
+  const c = S.cfg.vars[key], d = definitionConfig(S.byKey[key]), out = [];
+  if (c.mode !== d.mode || c.direction !== d.direction || (c.mode === 'abs' ? +c.value !== +d.value
+    : (+c.pct !== +d.pct || (c.floor ?? null) !== (d.floor ?? null)))) out.push('threshold');
+  if (+c.windowH !== +d.windowH || c.windowStat !== d.windowStat) out.push('time_window');
+  if (+c.mergeGapH !== +d.mergeGapH) out.push('merge_gap');
+  if (+c.minDurH !== +d.minDurH) out.push('min_duration');
+  return out;
+}
+
 function mergeConfig(def, saved) {
   if (!saved || saved.event_id !== def.event_id) return def;
-  const out = { ...def, ...saved, vars: { ...def.vars } };
+  const out = { ...def, ...saved, version: def.version, vars: { ...def.vars } };
+  // settings saved before definitions existed keep their thresholds; new fields come from the definition
   for (const k of Object.keys(def.vars)) if (saved.vars && saved.vars[k]) out.vars[k] = { ...def.vars[k], ...saved.vars[k] };
   out.rules = (saved.rules || def.rules).map((r) => ({ ...def.rules[0], ...r, hazards: (r.hazards || []).filter((k) => k in def.vars) }));
   if (!(out.bg in def.vars) && out.bg !== '') out.bg = def.bg;
@@ -234,16 +312,69 @@ const saveConfig = debounce(() => store.set(`hx:cfg:${S.man.event_id}`, S.cfg), 
 
 // ------------------------------------------------------------------ computation
 
+// The definition's time window: each value becomes the max/mean/sum/min over the trailing k hours (NaN ignored).
+// Same as mh_hazards.episodes.apply_window. k = 1 leaves the data as is.
+function windowedValues(key, k, stat) {
+  const raw = S.data[key];
+  if (k <= 1) return raw;
+  const id = `${k}:${stat}`;
+  if (S.windowed[key]?.id === id) return S.windowed[key].a;
+  const { T, N } = S, out = new Float64Array(T * N);
+  for (let c = 0; c < N; c++) {
+    for (let t = 0; t < T; t++) {
+      let acc = stat === 'max' ? -Infinity : stat === 'min' ? Infinity : 0, n = 0;
+      for (let u = Math.max(0, t - k + 1); u <= t; u++) {
+        const x = raw[u * N + c];
+        if (x !== x) continue;
+        n++;
+        if (stat === 'max') { if (x > acc) acc = x; } else if (stat === 'min') { if (x < acc) acc = x; } else acc += x;
+      }
+      out[t * N + c] = n ? (stat === 'mean' ? acc / n : acc) : NaN;
+    }
+  }
+  S.windowed[key] = { id, a: out };
+  return out;
+}
+
+// Exceedance → hazard episodes, per cell: runs of exceeding hours join when the gap between them is at most
+// gapSteps hours and every gap hour has data; episodes shorter than minSteps hours are dropped. Returns the
+// mask of hours inside an episode (merged gaps included). Same rules as mh_hazards.episodes.
+function applyEpisodeRules(raw, vals, gapSteps, minSteps, bridgeMissing) {
+  const { T, N } = S, out = new Uint8Array(T * N);
+  let episodes = 0;
+  for (let c = 0; c < N; c++) {
+    let s = -1, e = -1;
+    const close = () => {
+      if (s >= 0 && e - s + 1 >= minSteps) { for (let t = s; t <= e; t++) out[t * N + c] = 1; episodes++; }
+    };
+    for (let t = 0; t < T; t++) {
+      if (!raw[t * N + c]) continue;
+      if (s >= 0) {
+        const gap = t - e - 1;
+        let bridge = gap <= gapSteps;
+        for (let u = e + 1; bridge && !bridgeMissing && u < t; u++) if (vals[u * N + c] !== vals[u * N + c]) bridge = false;
+        if (bridge) { e = t; continue; }
+        close();
+      }
+      s = e = t;
+    }
+    close();
+  }
+  return { mask: out, episodes };
+}
+
 function computeExceed(key) {
-  const { T, N } = S, v = S.data[key], c = S.cfg.vars[key];
+  const { T, N } = S, c = S.cfg.vars[key];
   S.cellThr[key] = null;
-  if (!c.enabled) { S.exceed[key] = null; S.varCount[key] = null; S.varTotal[key] = 0; return; }
+  if (!c.enabled) { S.exceed[key] = S.rawEx[key] = null; S.varCount[key] = null; S.varTotal[key] = 0; S.varEpisodes[key] = 0; return; }
+  const v = windowedValues(key, Math.max(1, Math.round(+c.windowH || 1)), c.windowStat || 'max');
   const ex = new Uint8Array(T * N), ge = c.direction !== '<=';
-  const mask = S.cfg.conusOnly ? S.inConus : null;
+  const conus = S.cfg.conusOnly ? S.inConus : null, region = S.regions[key];
+  const outside = (cell) => (conus && !conus[cell]) || (region && !region[cell]);
   if (c.mode === 'pct') {
     // Place-specific: each cell's own percentile over this event window; strict inequality so a cell that is
     // mostly zero (dry, calm) does not "exceed" at zero. Optional absolute floor on top.
-    const q = Math.min(100, Math.max(0, c.pct)) / 100, thr = new Float32Array(N).fill(NaN), buf = new Float32Array(T);
+    const q = Math.min(100, Math.max(0, c.pct)) / 100, thr = new Float64Array(N).fill(NaN), buf = new Float64Array(T);
     for (let cell = 0; cell < N; cell++) {
       let n = 0;
       for (let t = 0; t < T; t++) { const x = v[t * N + cell]; if (x === x) buf[n++] = x; }
@@ -255,21 +386,47 @@ function computeExceed(key) {
     const floor = c.floor == null || c.floor === '' ? NaN : +c.floor;
     for (let t = 0; t < T; t++) for (let cell = 0; cell < N; cell++) {
       const i = t * N + cell, x = v[i], th = thr[cell];
-      if (x !== x || th !== th || (mask && !mask[cell])) continue;
+      if (x !== x || th !== th || outside(cell)) continue;
       if (ge ? (x > th && !(x < floor)) : (x < th && !(x > floor))) ex[i] = 1;
     }
   } else {
     const thr = +c.value;
     for (let i = 0; i < T * N; i++) {
       const x = v[i];
-      if (x !== x || (mask && !mask[i % N])) continue;
+      if (x !== x || outside(i % N)) continue;
       if (ge ? x >= thr : x <= thr) ex[i] = 1;
     }
   }
+  const gapSteps = Math.floor((+c.mergeGapH || 0) + 1e-9), minSteps = Math.max(1, Math.ceil((+c.minDurH || 0) - 1e-9));
+  const { mask, episodes } = applyEpisodeRules(ex, v, gapSteps, minSteps, !!S.byKey[key].definition.bridge_missing);
   const cnt = new Int32Array(T);
   let tot = 0;
-  for (let t = 0; t < T; t++) { let s = 0; for (let cell = 0, b = t * N; cell < N; cell++) s += ex[b + cell]; cnt[t] = s; tot += s; }
-  S.exceed[key] = ex; S.varCount[key] = cnt; S.varTotal[key] = tot;
+  for (let t = 0; t < T; t++) { let s = 0; for (let cell = 0, b = t * N; cell < N; cell++) s += mask[b + cell]; cnt[t] = s; tot += s; }
+  S.rawEx[key] = ex; S.exceed[key] = mask; S.varCount[key] = cnt; S.varTotal[key] = tot; S.varEpisodes[key] = episodes;
+}
+
+// The episodes of one variable in one cell (same fields as mh_hazards.episodes.build_episodes).
+function cellEpisodes(key, c) {
+  const { T, N } = S, m = S.exceed[key], raw = S.rawEx[key], out = [];
+  if (!m) return out;
+  const cfg = S.cfg.vars[key], ge = cfg.direction !== '<=';
+  const v = windowedValues(key, Math.max(1, Math.round(+cfg.windowH || 1)), cfg.windowStat || 'max');
+  const thr = cfg.mode === 'pct' ? S.cellThr[key][c] : +cfg.value;
+  for (let t = 0; t < T; t++) {
+    if (!m[t * N + c]) continue;
+    let e = t;
+    while (e + 1 < T && m[(e + 1) * N + c]) e++;
+    let n = 0, peak = ge ? -Infinity : Infinity, peakT = t, sum = 0, exposure = 0;
+    for (let u = t; u <= e; u++) {
+      if (!raw[u * N + c]) continue;
+      const x = v[u * N + c];
+      n++; sum += x; exposure += Math.abs(x - thr);
+      if (ge ? x > peak : x < peak) { peak = x; peakT = u; }
+    }
+    out.push({ t0: t, t1: e, n, peak, peakT, mean: sum / n, exposure });
+    t = e;
+  }
+  return out;
 }
 
 function diskOffsets(radiusKm) {
@@ -406,7 +563,11 @@ const recomputeRules = debounce(() => {
 function hazardName(k) { return S.byKey[k]?.label || k; }
 
 function thresholdText(key) {
-  const c = S.cfg.vars[key], v = S.byKey[key], op = c.direction === '<=' ? '≤' : '≥';
+  return thresholdTextFor(S.byKey[key], S.cfg.vars[key]);
+}
+
+function thresholdTextFor(v, c) {
+  const op = c.direction === '<=' ? '≤' : '≥';
   if (c.mode === 'pct') {
     const fl = c.floor == null || c.floor === '' ? '' : ` and ${op} ${fmt(+c.floor)} ${v.units}`;
     return `${c.direction === '<=' ? '<' : '>'} cell's p${c.pct}${fl}`;
@@ -425,7 +586,7 @@ function buildVarCards() {
     const enable = h('input', { type: 'checkbox', checked: c.enabled, 'aria-label': `Use ${v.label}`,
       onchange: (e) => { c.enabled = e.target.checked; changed(); buildRuleCards(); } });
     const head = h('div', { class: 'card-head' }, enable,
-      h('span', { class: 'swatch', style: `background:${slotColor(v.color_slot)}` }),
+      h('span', { class: 'swatch', style: keyStyle(v, 4) }),
       h('span', { class: 'name', title: `${v.label}\n${v.source}`, text: v.label }));
 
     const mode = h('select', { 'aria-label': 'Threshold type', onchange: (e) => { c.mode = e.target.value; syncMode(); changed(); } },
@@ -453,9 +614,33 @@ function buildVarCards() {
     function syncMode() { absRow.hidden = c.mode !== 'abs'; pctRow.hidden = c.mode !== 'pct'; }
     syncMode();
 
+    // time window and episode rules (from the definition; editable here, exported as a new draft version)
+    const hours = (val, attrs, set) => h('input', { type: 'number', value: val, min: 0, step: 1, style: 'width:52px', ...attrs,
+      oninput: (e) => { if (e.target.value !== '') { set(Math.max(0, +e.target.value)); syncEp(); changed(); } } });
+    const stat = h('select', { 'aria-label': 'Window statistic', onchange: (e) => { c.windowStat = e.target.value; syncEp(); changed(); } },
+      ['max', 'mean', 'sum', 'min'].map((s) => h('option', { value: s, text: s })));
+    stat.value = c.windowStat;
+    const epSummary = h('summary');
+    const syncEp = () => { epSummary.textContent = `Window ${c.windowH} h ${c.windowStat} · merge gaps ≤ ${c.mergeGapH} h · min ${c.minDurH} h`; };
+    syncEp();
+    const ep = h('details', { class: 'ep-rules' }, epSummary,
+      h('div', { class: 'row', title: 'Each hour takes this statistic over the trailing window before the threshold is applied' },
+        h('span', { text: 'window' }), hours(c.windowH, { min: 1, 'aria-label': 'Time window in hours' }, (x) => { c.windowH = Math.max(1, Math.round(x)); }),
+        h('span', { text: 'h' }), stat),
+      h('div', { class: 'row', title: 'Runs of exceeding hours separated by at most this gap (with data) count as one episode' },
+        h('span', { text: 'merge gaps ≤' }), hours(c.mergeGapH, { 'aria-label': 'Merge gap in hours' }, (x) => { c.mergeGapH = Math.round(x); }),
+        h('span', { text: 'h · min duration' }), hours(c.minDurH, { min: 1, 'aria-label': 'Minimum duration in hours' }, (x) => { c.minDurH = Math.max(1, Math.round(x)); }),
+        h('span', { text: 'h' })));
+
+    const d = v.definition;
+    const defLine = h('div', { class: 'defline', title: `${d.label}\n${d.notes || ''}` },
+      h('span', { text: `${d.id} v${d.version}` }), h('span', { class: 'muted', text: ` · ${d.status}` }),
+      h('span', { class: 'modified', 'data-modified': '', hidden: true, text: 'modified' }));
+    const warns = (v.warnings || []).map((w) => h('div', { class: 'warn' }, h('span', { 'aria-hidden': 'true', text: '⚠ ' }), document.createTextNode(w)));
+
     const range = h('div', { class: 'status muted',
       text: `event range ${fmt(st.min)}–${fmt(st.max)} ${v.units} · p99 ${fmt(st.p99)} · valid ${Math.round(st.valid_frac * 100)}%` });
-    card.append(head, h('div', { class: 'row' }, mode, dir), absRow, pctRow, range, h('div', { class: 'status', 'data-status': '' }));
+    card.append(head, defLine, ...warns, h('div', { class: 'row' }, mode, dir), absRow, pctRow, ep, range, h('div', { class: 'status', 'data-status': '' }));
     list.append(card);
   }
 }
@@ -481,7 +666,7 @@ function buildRuleCards() {
           changed();
         } });
       return h('label', { class: 'chip' + (on ? '' : ' disabled'), title: on ? v.label : `${v.label} (switched off above)` },
-        cb, h('span', { class: 'swatch', style: `background:${slotColor(v.color_slot)}` }), h('span', { text: shortName(v) }));
+        cb, h('span', { class: 'swatch', style: keyStyle(v, 4) }), h('span', { text: shortName(v) }));
     }));
 
     const num = (val, attrs, set) => h('input', { type: 'number', value: val, ...attrs,
@@ -510,17 +695,21 @@ function buildRuleCards() {
 }
 
 function shortName(v) {
-  return ({ space_weather: 'Space weather', precip_1h: 'Precip', gust: 'Gust', t2m: 'Temp', hail: 'Hail (MESH)',
-    rotation: 'Rotation', flash_ari: 'Rain ARI', frp: 'Fire', hail_swdi: 'Hail (radar)', tvs: 'Tornado sig.' })[v.key] || v.label;
+  return v.short || v.label;
 }
 
 function refreshCardsStatus() {
   if (!S.man) return;
   for (const v of S.vars) {
-    const el = $(`#var-list [data-key="${v.key}"] [data-status]`);
-    if (!el) continue;
-    const cnt = S.varCount[v.key];
-    el.textContent = cnt ? `now ${cnt[S.t]} cells · event ${S.varTotal[v.key].toLocaleString()} cell-hours` : 'switched off';
+    const card = $(`#var-list [data-key="${v.key}"]`);
+    if (!card) continue;
+    const cnt = S.varCount[v.key], changed = changedFields(v.key);
+    card.querySelector('[data-status]').textContent = cnt
+      ? `now ${cnt[S.t]} cells · event ${S.varTotal[v.key].toLocaleString()} cell-hours in ${S.varEpisodes[v.key].toLocaleString()} episodes`
+      : 'switched off';
+    const mod = card.querySelector('[data-modified]');
+    mod.hidden = !changed.length;
+    mod.title = changed.length ? `Changed from ${v.definition.ref}: ${changed.join(', ').replace(/_/g, ' ')}. Export definitions to save it as a new draft version.` : '';
   }
   S.cfg.rules.forEach((r, ri) => {
     const el = $(`#rule-list [data-rule="${ri}"] [data-status]`), res = S.rules[ri];
@@ -538,8 +727,9 @@ function buildBgSelect() {
 function buildDataNotes() {
   const box = $('#data-notes');
   box.replaceChildren(
-    h('div', { class: 'muted', text: `${S.man.title}: ${S.T} hourly steps from ${timeLabel(0)}. 50 km EPSG:5070 grid. Built ${S.man.built}.` }),
-    h('ul', { class: 'notes-missing' }, S.vars.map((v) => h('li', {}, h('b', { text: shortName(v) + ': ' }), document.createTextNode(v.source)))),
+    h('div', { class: 'muted', text: `${S.man.title}: ${S.T} hourly steps from ${timeLabel(0)}. Grid ${S.man.grid.name || '50 km'} (${S.NX}×${S.NY}, EPSG:5070). Built ${S.man.built}.` }),
+    h('ul', { class: 'notes-missing' }, S.vars.map((v) => h('li', {}, h('b', { text: shortName(v) + ': ' }),
+      document.createTextNode(`${v.definition.ref} (${v.definition.status}, hash ${v.definition.hash}). ${v.source}`)))),
   );
   if (S.man.missing.length) {
     box.append(h('div', { text: 'Not on this machine (skipped):' }),
@@ -690,7 +880,7 @@ function drawMap() {
     if (!ex || !S.varCount[v.key][t]) continue;
     const inside = (c) => ex[base + c] === 1, col = slotColor(v.color_slot);
     if (showFill) { ctx.fillStyle = col; ctx.globalAlpha = 0.35; fillCells(ctx, V, inside); ctx.globalAlpha = 1; }
-    if (showOut) { maskPath(ctx, V, inside); haloStroke(ctx, col, 1.6); }
+    if (showOut) { maskPath(ctx, V, inside); if (!v.color_slot) ctx.setLineDash([5, 3]); haloStroke(ctx, col, 1.6); ctx.setLineDash([]); }
   }
 
   if ($('#show-flags').checked) {
@@ -729,7 +919,7 @@ function renderLegend() {
   $('#lg-title').title = $('#lg-title').textContent;
   if (bg) kids.push(...colorbar(bg.key));
   const keys = S.vars.filter((v) => S.exceed[v.key]).map((v) =>
-    h('span', { class: 'key' }, h('span', { class: 'linekey', style: `background:${slotColor(v.color_slot)};height:3px` }), h('span', { text: shortName(v) })));
+    h('span', { class: 'key' }, h('span', { class: 'linekey', style: keyStyle(v) }), h('span', { text: shortName(v) })));
   keys.push(h('span', { class: 'key' }, h('span', { class: 'flag-key' }), h('span', { text: 'flagged interaction' })));
   kids.push(h('div', { class: 'keys' }, keys));
   $('#lg-body').replaceChildren(...kids);
@@ -860,7 +1050,7 @@ function renderEpisodes() {
       onclick: () => selectEpisode(e), onkeydown: (ev) => { if (ev.key === 'Enter') selectEpisode(e); } },
       h('div', { class: 'ep-top' }, h('b', { text: timeLabel(e.peakT) }), h('span', { text: `${e.cellHours} cell-h` })),
       h('div', { class: 'ep-sub', text: `${e.lat.toFixed(1)}°N ${Math.abs(e.lon).toFixed(1)}°W · ${e.t1 - e.t0 + 1} h · peak ${e.peakN} cells` }),
-      h('div', { class: 'haz-tags' }, hz.map((v) => h('span', {}, h('span', { class: 'linekey', style: `background:${slotColor(v.color_slot)};height:3px` }), document.createTextNode(shortName(v))))),
+      h('div', { class: 'haz-tags' }, hz.map((v) => h('span', {}, h('span', { class: 'linekey', style: keyStyle(v) }), document.createTextNode(shortName(v))))),
       h('div', { class: 'ep-sub', text: rules }));
   }));
 }
@@ -891,8 +1081,13 @@ function renderCellDetail() {
   for (const v of S.vars) {
     const cv = h('canvas');
     const val = S.data[v.key][S.t * S.N + c];
+    const eps = cellEpisodes(v.key, c);
+    const epText = !S.exceed[v.key] ? 'switched off' : eps.length
+      ? `${eps.length} episode${eps.length > 1 ? 's' : ''} · ${eps.reduce((s, e) => s + e.t1 - e.t0 + 1, 0)} h · peak ${fmt(eps.reduce((m, e) => (v.direction === '<=' ? Math.min(m, e.peak) : Math.max(m, e.peak)), v.direction === '<=' ? Infinity : -Infinity))} ${v.units}`
+      : 'no episodes';
     kids.push(h('div', { class: 'spark' },
-      h('div', { class: 'sp-head' }, h('span', { text: shortName(v) }), h('span', { class: 'v', text: `${fmt(val)} ${v.units}` })), cv));
+      h('div', { class: 'sp-head' }, h('span', { text: shortName(v) }), h('span', { class: 'v', text: `${fmt(val)} ${v.units}` })), cv,
+      h('div', { class: 'sp-eps', text: epText })));
     requestAnimationFrame(() => drawSpark(cv, v, c));
   }
   box.replaceChildren(...kids);
@@ -939,8 +1134,8 @@ function showTooltip(ev, c) {
   for (const v of S.vars) {
     const x = S.data[v.key][i], over = S.exceed[v.key]?.[i] === 1;
     rows.push(h('div', { class: 'tt-row' },
-      h('span', { class: 'linekey', style: `background:${slotColor(v.color_slot)}` }),
-      h('b', { text: `${fmt(x)} ${v.units}` }), h('span', { class: 'lbl', text: shortName(v) + (over ? ' · over threshold' : '') })));
+      h('span', { class: 'linekey', style: keyStyle(v, 2) }),
+      h('b', { text: `${fmt(x)} ${v.units}` }), h('span', { class: 'lbl', text: shortName(v) + (over ? ' · in an episode' : '') })));
   }
   const fr = S.flagRules[i];
   if (fr) {
@@ -1032,8 +1227,89 @@ function exportGeoJSON() {
     }
     feats.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [cellRing(c)] }, properties: props });
   }
-  const fc = { type: 'FeatureCollection', name: `${S.man.event_id}_flagged_cells`, settings: S.cfg, features: feats };
+  const fc = { type: 'FeatureCollection', name: `${S.man.event_id}_flagged_cells`, settings: S.cfg,
+    definitions: Object.fromEntries(S.vars.filter((v) => S.exceed[v.key]).map((v) => [v.key, provenance(v.key)])), features: feats };
   download(`${S.man.event_id}_flagged_cells.geojson`, JSON.stringify(fc), 'application/geo+json');
+}
+
+// The settings a variable is actually using, in the registry's terms (for provenance in every export).
+function effectiveDefinition(key) {
+  const v = S.byKey[key], d = v.definition, c = S.cfg.vars[key];
+  const threshold = c.mode === 'pct'
+    ? { type: 'percentile', op: c.direction, percentile: +c.pct, ...(c.floor == null ? {} : { floor: +c.floor }), reference: 'analysis_window' }
+    : { type: 'absolute', op: c.direction, value: +c.value };
+  return { d, threshold, windowH: +c.windowH, windowStat: c.windowStat, mergeGapH: +c.mergeGapH, minDurH: +c.minDurH,
+    changed: changedFields(key) };
+}
+
+function provenance(key) {
+  const e = effectiveDefinition(key);
+  return { definition: e.d.ref, hash: e.d.hash, status: e.d.status, modified: e.changed.join(',') || null,
+    threshold: e.threshold, time_window_h: e.windowH, time_stat: e.windowStat, merge_gap_h: e.mergeGapH, min_duration_h: e.minDurH };
+}
+
+// Minimal YAML for plain objects (strings are JSON-quoted, which YAML reads as double-quoted scalars).
+function toYAML(o, ind = '') {
+  return Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) return `${ind}${k}:\n${toYAML(v, ind + '  ')}`;
+    if (Array.isArray(v)) return `${ind}${k}: [${v.map((x) => JSON.stringify(x)).join(', ')}]`;
+    return `${ind}${k}: ${v === null ? 'null' : typeof v === 'string' ? JSON.stringify(v) : v}`;
+  }).join('\n');
+}
+
+// Every variable whose settings differ from its definition, as the next draft version of that definition.
+// Import with:  PYTHONPATH=src python -m mh_hazards.registry import <file>
+function exportDefinitions() {
+  const docs = [], today = new Date().toISOString().slice(0, 10);
+  for (const v of S.vars) {
+    const e = effectiveDefinition(v.key);
+    if (!S.cfg.vars[v.key].enabled || !e.changed.length) continue;
+    const d = e.d, was = definitionConfig(v), c = S.cfg.vars[v.key];
+    const what = [];
+    if (e.changed.includes('threshold')) what.push(`threshold ${thresholdTextFor(v, was)} -> ${thresholdText(v.key)}`);
+    if (e.changed.includes('time_window')) what.push(`time window ${was.windowH} h ${was.windowStat} -> ${c.windowH} h ${c.windowStat}`);
+    if (e.changed.includes('merge_gap')) what.push(`merge gap ${was.mergeGapH} h -> ${c.mergeGapH} h`);
+    if (e.changed.includes('min_duration')) what.push(`minimum duration ${was.minDurH} h -> ${c.minDurH} h`);
+    docs.push(toYAML({
+      id: d.id, version: d.version + 1, status: 'draft', label: d.label, family: d.family,
+      variable: d.variable, cell_aggregation: d.cell_aggregation,
+      time_window: { length: `${e.windowH}h`, statistic: e.windowStat },
+      threshold: e.threshold, merge_gap: `${e.mergeGapH}h`, min_duration: `${e.minDurH}h`,
+      region: d.region === 'CONUS' ? 'CONUS' : d.region, bridge_missing: !!d.bridge_missing, exposure: 'excess',
+      provenance: { created: today, author: 'hazard explorer export', supersedes: d.ref,
+        basis: `explored on ${S.man.event_id} (${S.man.title}); changed ${what.join('; ')}` },
+      notes: `${d.notes ? d.notes + ' ' : ''}Changed from ${d.ref}: ${what.join('; ')}.`,
+    }));
+  }
+  if (!docs.length) { alert('Every hazard still matches its registry definition. Change a threshold, window or episode rule first.'); return; }
+  const header = `# Draft hazard definitions exported from the hazard explorer (${S.man.event_id}, ${today}).\n`
+    + '# Add them to the registry from the project folder with:\n'
+    + '#   PYTHONPATH=src python -m mh_hazards.registry import <this file>\n';
+  download(`hazard_definition_drafts_${S.man.event_id}_${today}.yaml`, header + docs.map((x) => `---\n${x}\n`).join(''), 'application/yaml');
+}
+
+// One row per episode per cell per enabled variable, with the same columns as mh_hazards.episodes.build_episodes.
+function exportHazardEpisodes() {
+  const cols = ['definition_id', 'definition_version', 'definition_hash', 'definition_status', 'threshold_type', 'threshold_op',
+    'threshold_value', 'threshold_floor', 'time_window_h', 'merge_gap_h', 'min_duration_h', 'overridden', 'variable', 'event_id',
+    'cell_id', 'iy', 'ix', 'lat', 'lon', 'start', 'end', 'duration_h', 'n_exceeding_steps', 'peak_value', 'peak_time',
+    'mean_value', 'exposure', 'units'];
+  const lines = [cols.join(',')];
+  for (const v of S.vars) {
+    if (!S.exceed[v.key]) continue;
+    const e = effectiveDefinition(v.key), t = e.threshold;
+    const head = [e.d.id, e.d.version, e.d.hash, e.d.status, t.type, t.op, t.value ?? t.percentile, t.floor ?? '',
+      e.windowH, e.mergeGapH, e.minDurH, `"${e.changed.join(',')}"`, v.key, S.man.event_id];
+    for (let c = 0; c < S.N; c++) {
+      const [lat, lon] = cellLatLon(c);
+      for (const ep of cellEpisodes(v.key, c)) {
+        lines.push([...head, c, Math.floor(c / S.NX), c % S.NX, lat.toFixed(4), lon.toFixed(4),
+          timeAt(ep.t0).toISOString(), timeAt(ep.t1 + 1).toISOString(), ep.t1 - ep.t0 + 1, ep.n, +ep.peak.toPrecision(7),
+          timeAt(ep.peakT).toISOString(), +ep.mean.toPrecision(7), +ep.exposure.toPrecision(7), `"${v.units}"`].join(','));
+      }
+    }
+  }
+  download(`${S.man.event_id}_hazard_episodes.csv`, lines.join('\n'), 'text/csv');
 }
 
 function exportCSV() {
@@ -1045,6 +1321,7 @@ function exportCSV() {
       q(S.cfg.rules.filter((r, ri) => e.rules & (1 << ri)).map((r) => r.name).join('; '))].join(','));
   }
   lines.push('', `# thresholds: ${S.vars.filter((v) => S.cfg.vars[v.key].enabled).map((v) => `${v.key} ${thresholdText(v.key)}`).join(' | ')}`);
+  lines.push(`# definitions: ${S.vars.filter((v) => S.exceed[v.key]).map((v) => { const p = provenance(v.key); return `${v.key}=${p.definition}#${p.hash}${p.modified ? ` (modified: ${p.modified})` : ''}`; }).join(' | ')}`);
   download(`${S.man.event_id}_episodes.csv`, lines.join('\n'), 'text/csv');
 }
 
@@ -1071,7 +1348,7 @@ function wireStaticControls() {
   for (const id of ['#show-outlines', '#show-fill', '#show-flags']) $(id).onchange = render;
   $('#conus-only').onchange = (e) => { S.cfg.conusOnly = e.target.checked; saveConfig(); recomputeAll(); };
   $('#rule-add').onclick = () => {
-    S.cfg.rules.push({ name: `Rule ${S.cfg.rules.length + 1}`, enabled: true, hazards: S.vars.map((v) => v.key), minCount: 2,
+    S.cfg.rules.push({ name: `Rule ${S.cfg.rules.length + 1}`, enabled: true, hazards: S.vars.filter(isHazard).map((v) => v.key), minCount: 2,
       mustInclude: '', radiusKm: 100, windowH: 3, anchor: true });
     buildRuleCards(); recomputeRules();
   };
@@ -1089,6 +1366,9 @@ function wireStaticControls() {
   $('#cfg-reset').onclick = () => { S.cfg = defaultConfig(); afterConfigChange(); };
   $('#export-geojson').onclick = exportGeoJSON;
   $('#export-csv').onclick = exportCSV;
+  $('#export-defs').onclick = exportDefinitions;
+  $('#export-haz-eps').onclick = exportHazardEpisodes;
+  for (const b of document.querySelectorAll('.menu button')) b.addEventListener('click', () => b.closest('details').removeAttribute('open'));
   attachHover($('#map'), () => S.mapView, 'map');
   wireLegend();
 

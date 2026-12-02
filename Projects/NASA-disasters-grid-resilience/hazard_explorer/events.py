@@ -1,76 +1,79 @@
-"""Event and variable definitions for the hazard explorer.
+"""Events the hazard explorer can show, and which data and hazard definition each variable uses.
 
-Each event lists the variables the app can threshold. A variable whose input is missing on this
-machine is skipped at build time and listed under `missing` in the manifest, so the app can say so.
-
-Variable fields
-- key / label / units: what the app shows
-- source: how build_data.py loads it (see LOADERS there)
-- threshold: default threshold in display units, or {"quantile": q} to take the q-quantile of the
-  positive values (for products whose units are unclear)
-- direction: ">=" (hazard when high) or "<=" (hazard when low)
-- color_slot: categorical palette slot 1–8 (fixed per variable so a hazard keeps its colour)
+Each variable names
+- key / label / short: how the app refers to it (short is the name in legends, chips and the timeline)
+- dataset: a key in ../data_catalog.yaml (where the data lives), plus `opts` for the loader (var, offset, ...)
+- definition: a pinned version from ../hazard_definitions (e.g. "damaging_gust@v1"). Threshold, units,
+  direction, time window, merge gap and minimum duration all come from it. To try a new version, add it to
+  the registry and change the pin here; the app shows which version each threshold came from.
+- color_slot: categorical palette slot 1-8, fixed per hazard so it keeps its colour in every view;
+  0 = ink (used for disruption data, drawn dashed, so it never competes with hazard colours)
 - ramp: "sequential" or "diverging" for the background field
+
+A variable whose input is missing on this machine is skipped at build time and listed under `missing` in the
+manifest, so the app can say so.
 """
 
-from pathlib import Path
-
-PROJECT_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = PROJECT_DIR / "data"
-DATA_CACHE = Path.home() / "Downloads" / "mh_notebook_data"   # same cache the notebooks use
-
-STATES_URL = "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_state_20m.zip"
+GRID = "conus_50km_v1"
 
 
-def _weather(dir_name):
-    return {"kind": "daily_grid", "dir": DATA_CACHE / dir_name, "prefix": "weather_CONUS"}
-
-
-def _fires(dir_name):
-    return {"kind": "daily_grid", "dir": DATA_CACHE / dir_name, "prefix": "fires_analysis_grid"}
-
-
-# Terrestrial variables from the team's MRMS/RTMA daily grids (data_processing/get_aggregate_*_data.py).
-# Thresholds follow the V3 terrestrial hazards video where it states them (25 mm/h, 25 m/s gust, 35 °C).
-# These grids hold the MEAN over each 50 km cell (bin_to_grid statistic="mean"), so point-scale thresholds
-# such as 1-inch hail never fire; hail and rotation default to a high quantile instead.
-def terrestrial_vars(weather_dir, fires_dir):
-    w, f = _weather(weather_dir), _fires(fires_dir)
+def terrestrial_vars(weather, fires):
+    """Variables from the team's MRMS/RTMA and FRP daily grids (data_processing/get_aggregate_*_data.py)."""
     return [
-        {"key": "precip_1h", "label": "1-h gauge-corrected precipitation", "units": "mm / 1 h",
-         "source": {**w, "var": "MultiSensor_QPE_01H_Pass2_00.00"},
-         "threshold": 25.0, "direction": ">=", "color_slot": 1, "ramp": "sequential", "family": "terrestrial"},
-        {"key": "gust", "label": "10-m wind gust", "units": "m/s",
-         "source": {**w, "var": "i10fg"},
-         "threshold": 25.0, "direction": ">=", "color_slot": 2, "ramp": "sequential", "family": "terrestrial"},
-        {"key": "t2m", "label": "2-m temperature", "units": "°C",
-         "source": {**w, "var": "t2m", "offset": -273.15},
-         "threshold": 35.0, "direction": ">=", "color_slot": 8, "ramp": "diverging", "family": "terrestrial"},
-        {"key": "hail", "label": "Estimated hail size (MESH, 50 km cell mean)", "units": "mm",
-         "source": {**w, "var": "MESH_00.50", "negative_is_zero": True},
-         "threshold": {"quantile": 0.999}, "direction": ">=", "color_slot": 3, "ramp": "sequential", "family": "terrestrial"},
-        {"key": "rotation", "label": "Rotation track, 60 min (MRMS, 50 km cell mean)", "units": "source units",
-         "source": {**w, "var": "RotationTrackML60min_00.50", "negative_is_zero": True},
-         "threshold": {"quantile": 0.999}, "direction": ">=", "color_slot": 5, "ramp": "sequential", "family": "terrestrial"},
-        {"key": "flash_ari", "label": "Rainfall recurrence interval (FLASH ARI max, cell mean)", "units": "years",
-         "source": {**w, "var": "FLASH_QPE_ARIMAX_00.00", "negative_is_zero": True},
-         "threshold": 10.0, "direction": ">=", "color_slot": 6, "ramp": "sequential", "family": "terrestrial"},
-        {"key": "frp", "label": "Active fire (fire radiative power)", "units": "MW",
-         "source": {**f, "var": "frp"},
-         "threshold": 100.0, "direction": ">=", "color_slot": 4, "ramp": "sequential", "family": "terrestrial"},
+        {"key": "precip_1h", "label": "1-h gauge-corrected precipitation", "short": "Precip",
+         "dataset": weather, "opts": {"var": "MultiSensor_QPE_01H_Pass2_00.00"},
+         "definition": "heavy_rain_1h@v1", "color_slot": 1, "ramp": "sequential"},
+        {"key": "gust", "label": "10-m wind gust", "short": "Gust",
+         "dataset": weather, "opts": {"var": "i10fg"},
+         "definition": "damaging_gust@v1", "color_slot": 2, "ramp": "sequential"},
+        {"key": "t2m", "label": "2-m temperature", "short": "Temp",
+         "dataset": weather, "opts": {"var": "t2m", "offset": -273.15},
+         "definition": "extreme_heat@v1", "color_slot": 8, "ramp": "diverging"},
+        {"key": "hail", "label": "Estimated hail size (MRMS MESH)", "short": "Hail (MESH)",
+         "dataset": weather, "opts": {"var": "MESH_00.50", "negative_is_zero": True},
+         "definition": "large_hail_mesh@v1", "color_slot": 3, "ramp": "sequential"},
+        {"key": "rotation", "label": "Rotation track, 60 min (MRMS)", "short": "Rotation",
+         "dataset": weather, "opts": {"var": "RotationTrackML60min_00.50", "negative_is_zero": True},
+         "definition": "rotation_track@v1", "color_slot": 5, "ramp": "sequential"},
+        {"key": "flash_ari", "label": "Rainfall recurrence interval (FLASH ARI max)", "short": "Rain ARI",
+         "dataset": weather, "opts": {"var": "FLASH_QPE_ARIMAX_00.00", "negative_is_zero": True},
+         "definition": "extreme_rain_ari@v1", "color_slot": 6, "ramp": "sequential"},
+        {"key": "frp", "label": "Active fire (fire radiative power)", "short": "Fire (FRP)",
+         "dataset": fires, "opts": {"var": "frp"},
+         "definition": "active_fire_frp@v1", "color_slot": 4, "ramp": "sequential"},
     ]
 
 
+EAGLEI = {"key": "outage", "label": "Power outages (Eagle-I customers out)", "short": "Outages",
+          "dataset": "eaglei_2024", "opts": {"var": "customers_out"},
+          "definition": "power_outage_eaglei@v1", "color_slot": 0, "ramp": "sequential"}
+
 EVENTS = {
+    "june_2024": {
+        "title": "June 2024 proving ground",
+        "start": "2024-06-01 00:00",
+        "end": "2024-06-30 23:00",
+        "variables": [
+            {"key": "space_weather", "label": "Geoelectric field |E| (NOAA SWPC)", "short": "Space weather",
+             "dataset": "geoe_noaa_2024_jun", "opts": {"match_km": 75},
+             "definition": "geoelectric_noaa@v1", "color_slot": 7, "ramp": "sequential"},
+            {"key": "fire", "label": "Active fire events (identified polygons)", "short": "Fire",
+             "dataset": "fire_events", "opts": {},
+             "definition": "wildfire_event_area@v1", "color_slot": 4, "ramp": "sequential"},
+            EAGLEI,
+            # Terrestrial weather v3 arrives with the LFT delivery; these appear once it is in the data cache
+            *[v for v in terrestrial_vars("weather_2024_jun", None) if v["key"] != "frp"],
+        ],
+    },
     "marapr_2023": {
         "title": "March–April 2023 multi-hazard event",
         "start": "2023-03-26 00:00",
         "end": "2023-04-08 23:00",
         "variables": [
-            {"key": "space_weather", "label": "Geoelectric Eh (McGranaghan site product)", "units": "source units",
-             "source": {"kind": "site_nc", "path": DATA_CACHE / "mcgranaghan-rawdata.nc", "var": "Eh", "match_km": 75},
-             "threshold": 150.0, "direction": ">=", "color_slot": 7, "ramp": "sequential", "family": "space_weather"},
-            *terrestrial_vars("weather_CONUS_2023event", "fires_analysis_grid_2023event"),
+            {"key": "space_weather", "label": "Geoelectric Eh (McGranaghan site product)", "short": "Space weather",
+             "dataset": "geoe_site_mcgranaghan", "opts": {"var": "Eh", "match_km": 75},
+             "definition": "geoelectric_site_eh@v1", "color_slot": 7, "ramp": "sequential"},
+            *terrestrial_vars("weather_2023_marapr", "fires_2023_marapr"),
         ],
     },
     "gannon_2024": {
@@ -78,21 +81,18 @@ EVENTS = {
         "start": "2024-05-08 00:00",
         "end": "2024-05-15 23:00",
         "variables": [
-            {"key": "space_weather", "label": "Geoelectric field |E| (NOAA SWPC)", "units": "mV/km",
-             "source": {"kind": "noaa_geoe", "dir": DATA_CACHE / "noaa_geoe_2024event", "match_km": 75},
-             "threshold": 1000.0, "direction": ">=", "color_slot": 7, "ramp": "sequential", "family": "space_weather"},
-            # Radar point detections from NOAA SWDI, used while the 2024 MRMS/RTMA grids aren't on this machine
-            {"key": "hail_swdi", "label": "Radar hail size (NEXRAD level 3)", "units": "in",
-             "source": {"kind": "swdi_points", "path": DATA_CACHE / "swdi_2024event" / "nx3hail_20240508_20240515.csv",
-                        "field": "MAXSIZE", "stat": "max"},
-             "threshold": 1.0, "direction": ">=", "color_slot": 3, "ramp": "sequential", "family": "terrestrial"},
-            {"key": "tvs", "label": "Tornado vortex signatures (NEXRAD level 3)", "units": "count / h",
-             "source": {"kind": "swdi_points", "path": DATA_CACHE / "swdi_2024event" / "nx3tvs_20240508_20240515.csv",
-                        "stat": "count"},
-             "threshold": 1.0, "direction": ">=", "color_slot": 5, "ramp": "sequential", "family": "terrestrial"},
-            # Picked up automatically once the 2024 grids are copied into the data cache
-            *[v for v in terrestrial_vars("weather_CONUS_2024event", "fires_analysis_grid_2024event")
-              if v["key"] not in ("rotation",)],
+            {"key": "space_weather", "label": "Geoelectric field |E| (NOAA SWPC)", "short": "Space weather",
+             "dataset": "geoe_noaa_2024_may", "opts": {"match_km": 75},
+             "definition": "geoelectric_noaa@v1", "color_slot": 7, "ramp": "sequential"},
+            # Radar point detections from NOAA SWDI, used while the May 2024 MRMS/RTMA grids aren't on this machine
+            {"key": "hail_swdi", "label": "Radar hail size (NEXRAD level 3)", "short": "Hail (radar)",
+             "dataset": "swdi_2024_may_hail", "opts": {"field": "MAXSIZE", "stat": "max"},
+             "definition": "large_hail_radar@v1", "color_slot": 3, "ramp": "sequential"},
+            {"key": "tvs", "label": "Tornado vortex signatures (NEXRAD level 3)", "short": "Tornado sig.",
+             "dataset": "swdi_2024_may_tvs", "opts": {"stat": "count"},
+             "definition": "tornado_signature@v1", "color_slot": 5, "ramp": "sequential"},
+            EAGLEI,
+            *[v for v in terrestrial_vars("weather_2024_may", "fires_2024_may") if v["key"] not in ("rotation", "hail")],
         ],
     },
 }

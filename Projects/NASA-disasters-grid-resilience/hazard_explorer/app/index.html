@@ -15,11 +15,23 @@
     <button id="view-fields" role="tab" aria-selected="false">Variable fields</button>
   </div>
   <div class="spacer"></div>
-  <button id="cfg-save" title="Download thresholds and rules as JSON">Save settings</button>
-  <label class="button" title="Load thresholds and rules from a JSON file">Load settings<input id="cfg-load" type="file" accept=".json,application/json" hidden></label>
-  <button id="cfg-reset" title="Back to the event's default thresholds and rules">Reset</button>
-  <button id="export-geojson" title="Every flagged cell-hour as time-stamped polygons (opens in QGIS / ArcGIS)">Export flagged cells</button>
-  <button id="export-csv" title="One row per flagged episode">Export episodes</button>
+  <details class="menu">
+    <summary class="button">Settings</summary>
+    <div class="menu-list">
+      <button id="cfg-save" title="Download thresholds and rules as JSON">Save settings</button>
+      <label class="button" title="Load thresholds and rules from a JSON file">Load settings<input id="cfg-load" type="file" accept=".json,application/json" hidden></label>
+      <button id="cfg-reset" title="Back to the registry definitions and default rules">Reset to definitions</button>
+    </div>
+  </details>
+  <details class="menu">
+    <summary class="button">Export</summary>
+    <div class="menu-list">
+      <button id="export-defs" title="Every hazard you changed, as the next draft version of its registry definition (YAML)">Definitions (changed hazards)</button>
+      <button id="export-haz-eps" title="Per-cell episodes of each hazard, with the definition version on every row (CSV)">Hazard episodes</button>
+      <button id="export-geojson" title="Every flagged cell-hour as time-stamped polygons (opens in QGIS / ArcGIS)">Flagged cells (GeoJSON)</button>
+      <button id="export-csv" title="One row per flagged interaction episode">Interaction episodes (CSV)</button>
+    </div>
+  </details>
 </header>
 
 <main class="layout">
@@ -29,7 +41,7 @@
         <h2>Hazard thresholds</h2>
         <label class="inline small"><input id="conus-only" type="checkbox" checked> CONUS only</label>
       </div>
-      <p class="hint">A cell is <b>exceeding</b> when its hourly value passes the threshold. <i>Place-specific</i> compares each cell with its own percentile over this event window (not a climatology).</p>
+      <p class="hint">Each hazard starts from a versioned <b>definition</b> in the registry (<code>hazard_definitions/</code>). A cell is in a <b>hazard episode</b> when its value passes the threshold, with short gaps merged and episodes shorter than the minimum dropped. <i>Place-specific</i> compares each cell with its own percentile over this event window (not a climatology). Changes show as <i>modified</i>; export them as new draft versions.</p>
       <div id="var-list"></div>
     </section>
     <section>

@@ -134,6 +134,28 @@ input[type="number"] { width: 78px; font-variant-numeric: tabular-nums; }
 .chip input { margin: 0; }
 .chip.disabled { opacity: 0.45; }
 .rule-name { flex: 1; min-width: 0; font-weight: 600; }
+.defline { margin-top: 3px; font-size: 11px; color: var(--ink2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.defline .modified {
+  margin-left: 6px; padding: 0 5px; border-radius: 8px; border: 1px solid var(--axis);
+  font-family: system-ui, -apple-system, sans-serif; color: var(--ink);
+}
+.warn { margin-top: 4px; font-size: 11px; color: var(--ink2); }
+.ep-rules { margin-top: 6px; font-size: 12px; }
+.ep-rules summary { cursor: pointer; color: var(--ink2); }
+.ep-rules .row { margin-top: 4px; }
+code { font-size: 11px; }
+
+/* header menus */
+.menu { position: relative; }
+.menu > summary { list-style: none; user-select: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary::after { content: ' ▾'; color: var(--muted); }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 15; min-width: 230px;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+}
+.menu-list button, .menu-list .button { text-align: left; border-color: transparent; }
 .icon-btn { padding: 0 6px; line-height: 18px; }
 
 /* map */
@@ -194,6 +216,7 @@ input[type="number"] { width: 78px; font-variant-numeric: tabular-nums; }
 .spark .sp-head { display: flex; justify-content: space-between; font-size: 12px; gap: 6px; }
 .spark .sp-head .v { font-weight: 600; font-variant-numeric: tabular-nums; }
 .spark canvas { width: 100%; height: 40px; display: block; }
+.spark .sp-eps { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* tooltip */
 .tooltip {
@@ -214,6 +237,11 @@ input[type="number"] { width: 78px; font-variant-numeric: tabular-nums; }
   background: color-mix(in srgb, var(--page) 80%, transparent); font-size: 14px; z-index: 20;
 }
 .loading[hidden] { display: none; }
+.load-error {
+  max-width: 560px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+}
+.load-error .row { flex-wrap: wrap; }
 .notes-missing li { margin-bottom: 2px; }
 
 @media (max-width: 1100px) {
