@@ -1,0 +1,29 @@
+id: wildfire_event_area
+version: 1
+status: provisional
+label: Active fire event (identified polygons)
+family: wildfire
+variable:
+  name: burned_area
+  units: km2
+  product: 'fire_events.gpkg: km2 of the cell inside an active event''s final perimeter'
+cell_aggregation: area
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 1.0
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: new identified fire-event polygons (2026-12-02 delivery)
+notes: The polygon is the event's final perimeter, applied on every hour from start_date to end_date,
+  so early hours overstate the burning area.

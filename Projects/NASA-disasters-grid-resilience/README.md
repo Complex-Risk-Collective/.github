@@ -70,7 +70,10 @@ This project is intended to be a contributing part of a **Knowledge Commons** th
 
 This section will be populated as the project develops.
 
-* `hazard_explorer/`: a local browser app for setting hazard thresholds and flagging places where hazards coincide in space and time, with a time slider. Data for the March–April 2023 and Gannon (May 2024) events is included; see its README.
+* `hazard_definitions/`: the hazard definition registry. Each file is one versioned definition: variable, threshold, time window, cell aggregation, merge gap, minimum duration, family and region. Every result carries the id, version and hash of the definition that produced it. See its README.
+* `src/mh_hazards/`: Python package for the registry, the episode builder (definition → per-cell episodes with start, end, duration, peak and accumulated exposure, plus threshold × merge-gap sweeps), the data catalog and the data loaders. Tests are in `tests/test_mh_hazards_*.py`.
+* `data_catalog.yaml`: where every dataset lives and how it summarises a grid cell. Code asks for datasets by key, so newer data means editing this file.
+* `hazard_explorer/`: a local browser app for exploring hazard definitions. Set thresholds, windows and episode rules, flag places where hazards coincide in space and time, step through time, and export changes as draft definition versions. Includes the June 2024 proving ground (with Eagle-I outages and fire-event polygons), March–April 2023 and Gannon (May 2024). See its README.
 * `notebooks/multihazard_arcgis_time_layers_v1.ipynb`: builds time-enabled hazard and overlap polygons for an event and publishes them to an ArcGIS web map. It writes its results (GeoPackages, storyline tables, figures) to `notebooks/outputs/`, which git ignores, so run it to regenerate them. Besides `environment.yml` it needs `arcgis`, `rasterio` and `affine`.
 
 

@@ -1,0 +1,29 @@
+id: extreme_rain_ari
+version: 1
+status: provisional
+label: Extreme rainfall (recurrence interval)
+family: terrestrial
+variable:
+  name: FLASH_QPE_ARIMAX_00.00
+  units: years
+  product: MRMS FLASH max ARI
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 10
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 10-year recurrence interval
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline.

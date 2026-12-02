@@ -1,0 +1,29 @@
+id: large_hail_radar
+version: 1
+status: provisional
+label: Large hail (NEXRAD level 3)
+family: terrestrial
+variable:
+  name: MAXSIZE
+  units: in
+  product: NCEI SWDI nx3hail, max per cell-hour
+cell_aggregation: max
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 1.0
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 1-inch severe-hail criterion
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline.

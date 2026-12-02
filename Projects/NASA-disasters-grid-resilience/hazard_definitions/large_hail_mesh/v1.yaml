@@ -1,0 +1,30 @@
+id: large_hail_mesh
+version: 1
+status: provisional
+label: Large hail (MRMS MESH)
+family: terrestrial
+variable:
+  name: MESH_00.50
+  units: mm
+  product: MRMS MESH, -1 (no hail) set to 0
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 3.6847
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 'placeholder: 99.9th percentile of positive cell-mean MESH, 26 Mar - 8 Apr 2023'
+notes: 'v1 records the hazard explorer''s original default (no merging, 1 h minimum) so later versions
+  have a baseline. PLACEHOLDER: cell-mean MESH never reaches point-scale hail sizes. Replace with a physical
+  size (e.g. 25.4 mm) on the cell-max products.'

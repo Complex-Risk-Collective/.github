@@ -1,0 +1,29 @@
+id: heavy_rain_1h
+version: 1
+status: provisional
+label: Heavy 1-h rainfall
+family: terrestrial
+variable:
+  name: MultiSensor_QPE_01H_Pass2_00.00
+  units: mm
+  product: MRMS gauge-corrected 1-h QPE
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 25
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: V3 terrestrial hazards video (25 mm/h)
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max.

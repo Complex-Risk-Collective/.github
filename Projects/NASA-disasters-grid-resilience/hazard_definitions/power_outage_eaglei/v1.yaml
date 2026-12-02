@@ -1,0 +1,30 @@
+id: power_outage_eaglei
+version: 1
+status: draft
+label: Power outage (Eagle-I customers out)
+family: disruption
+variable:
+  name: customers_out
+  units: customers
+  product: Eagle-I on the v1 grid, hourly max of 15-min values
+cell_aggregation: sum
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 1000
+merge_gap: 1h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: about the 99th percentile of non-zero cell-hours, June 2024
+notes: Cell-level display definition for the dashboard. The team's production impact-episode definition
+  is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows
+  its 1 h merge gap.

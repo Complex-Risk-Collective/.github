@@ -1,0 +1,29 @@
+id: extreme_heat
+version: 1
+status: provisional
+label: Extreme heat (2 m temperature)
+family: terrestrial
+variable:
+  name: t2m
+  units: °C
+  product: RTMA 2 m temperature (K - 273.15)
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 35
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: V3 terrestrial hazards video (35 °C)
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. The team prefers month/climatology-conditioned heat definitions with duration rules.

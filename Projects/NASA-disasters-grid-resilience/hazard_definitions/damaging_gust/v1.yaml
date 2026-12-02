@@ -1,0 +1,29 @@
+id: damaging_gust
+version: 1
+status: provisional
+label: Damaging wind gust
+family: terrestrial
+variable:
+  name: i10fg
+  units: m/s
+  product: RTMA 10 m gust
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 25
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: V3 terrestrial hazards video (25 m/s)
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max.

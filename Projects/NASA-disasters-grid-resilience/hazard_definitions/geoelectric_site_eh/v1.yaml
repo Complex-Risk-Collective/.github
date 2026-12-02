@@ -1,0 +1,29 @@
+id: geoelectric_site_eh
+version: 1
+status: provisional
+label: Geoelectric Eh (McGranaghan site product)
+family: space_weather
+variable:
+  name: Eh
+  units: source units
+  product: McGranaghan site product, hourly max per site
+cell_aggregation: nearest_site
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 150
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 2023 exploration; the product's units are not stated
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. Provisional until the units of Eh are confirmed.

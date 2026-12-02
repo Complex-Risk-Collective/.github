@@ -1,0 +1,30 @@
+id: active_fire_frp
+version: 1
+status: provisional
+label: Active fire (fire radiative power)
+family: wildfire
+variable:
+  name: frp
+  units: MW
+  product: team FRP daily grids
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 100
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 2023 exploration
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. Fires nearly every hour in 2023 (many small burns); being replaced by identified fire-event
+  polygons (wildfire_event_area).

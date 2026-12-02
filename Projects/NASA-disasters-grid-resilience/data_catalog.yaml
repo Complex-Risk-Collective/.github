@@ -1,0 +1,104 @@
+# Where every dataset lives. Code asks for a dataset by key (src/mh_hazards/catalog.py), so pointing the
+# project at newer data means editing this file, not the code.
+#
+# `path` is relative to the data root: the MH_DATA_ROOT environment variable if set, else `data_root` below.
+# `repo_path` is relative to this project folder (small files committed to git).
+# `cell_statistic` is how the product summarises a 50 km cell; hazard definitions state which one they
+# assume (cell_aggregation), and build steps warn when the two disagree.
+
+data_root: ~/Downloads/mh_notebook_data
+
+grids:
+  conus_50km_v0: data/analysis_grid_CONUS_50km.nc      # 104 x 55, the original grid
+  conus_50km_v1: data/analysis_grid_CONUS_50km_v1.nc   # 107 x 67, extends to 19 N; Eagle-I and newer products use it
+default_grid: conus_50km_v1
+
+datasets:
+  states:
+    kind: vector
+    repo_path: data/cb_2023_us_state_20m.geojson
+    description: US Census cartographic state boundaries (2023, 1:20M)
+
+  # ---- terrestrial weather (team MRMS/RTMA daily grids, data_processing/get_aggregate_*_data.py)
+  weather_2023_marapr:
+    kind: daily_grid
+    path: weather_CONUS_2023event
+    prefix: weather_CONUS
+    grid: conus_50km_v0
+    product_version: v1
+    cell_statistic: mean
+    description: MRMS/RTMA hourly grids, 26 Mar - 8 Apr 2023 (cell mean, pre-v2.1)
+  weather_2024_may:
+    kind: daily_grid
+    path: weather_CONUS_2024event
+    prefix: weather_CONUS
+    grid: conus_50km_v0
+    product_version: v1
+    cell_statistic: mean
+    description: MRMS/RTMA hourly grids, May 2024 (not on this machine yet)
+  weather_2024_jun:
+    kind: daily_grid
+    path: weather_CONUS_2024jun_v3
+    prefix: weather_CONUS
+    grid: conus_50km_v1
+    product_version: v3
+    cell_statistic: max
+    description: terrestrial weather v3 for June 2024 (expected from the LFT delivery; MRMS cell max per DATA_DICTIONARY v2.1)
+
+  # ---- wildfire
+  fires_2023_marapr:
+    kind: daily_grid
+    path: fires_analysis_grid_2023event
+    prefix: fires_analysis_grid
+    grid: conus_50km_v0
+    cell_statistic: mean
+    description: FRP daily grids, 2023 event
+  fires_2024_may:
+    kind: daily_grid
+    path: fires_analysis_grid_2024event
+    prefix: fires_analysis_grid
+    grid: conus_50km_v0
+    cell_statistic: mean
+    description: FRP daily grids, May 2024 (not on this machine yet)
+  fire_events:
+    kind: fire_polygons
+    path: fire_events.gpkg
+    cell_statistic: area
+    description: identified fire-event polygons (final perimeter, start/end date), 2023-2026; received 2026-12-02
+
+  # ---- space weather
+  geoe_site_mcgranaghan:
+    kind: site_nc
+    path: mcgranaghan-rawdata.nc
+    cell_statistic: nearest_site
+    description: McGranaghan site product, Eh (units not stated), 2023
+  geoe_noaa_2024_may:
+    kind: noaa_geoe
+    path: noaa_geoe_2024event
+    cell_statistic: nearest_site
+    description: NOAA SWPC empirical EMTF geoelectric field, 8-15 May 2024
+  geoe_noaa_2024_jun:
+    kind: noaa_geoe
+    path: noaa_geoe_june2024
+    cell_statistic: nearest_site
+    description: NOAA SWPC empirical EMTF geoelectric field, June 2024 (16 and 27 June are partial days); received 2026-12-02
+
+  # ---- radar point detections (NOAA NCEI SWDI)
+  swdi_2024_may_hail:
+    kind: swdi_points
+    path: swdi_2024event/nx3hail_20240508_20240515.csv
+    cell_statistic: max
+    description: NEXRAD level-3 hail detections, 8-15 May 2024
+  swdi_2024_may_tvs:
+    kind: swdi_points
+    path: swdi_2024event/nx3tvs_20240508_20240515.csv
+    cell_statistic: count
+    description: NEXRAD level-3 tornado vortex signatures, 8-15 May 2024
+
+  # ---- disruption
+  eaglei_2024:
+    kind: eaglei_grid
+    path: eaglei_outages_analysis_grid_2024.nc
+    grid: conus_50km_v1
+    cell_statistic: sum
+    description: Eagle-I customers out, 15-min, 2024, area-weighted from counties onto the v1 grid; received 2026-12-02

@@ -1,0 +1,29 @@
+id: rotation_track
+version: 1
+status: provisional
+label: Rotation track (MRMS, 60 min)
+family: terrestrial
+variable:
+  name: RotationTrackML60min_00.50
+  units: 0.001 s-1
+  product: MRMS RotationTrackML60min
+cell_aggregation: mean
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 3.3874
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer v1 defaults
+  supersedes: null
+  basis: 'placeholder: 99.9th percentile of positive cell-mean values, 26 Mar - 8 Apr 2023'
+notes: v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have
+  a baseline. PLACEHOLDER for the same reason as large_hail_mesh.
