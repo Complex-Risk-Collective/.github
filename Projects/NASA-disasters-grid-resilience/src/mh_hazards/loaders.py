@@ -129,7 +129,8 @@ def load_eaglei_grid(entry, hours, grid, var="customers_out", **_):
     da = da.resample(time="1h").max()  # NaN where every 15-min value is NaN (outside the mapped counties)
     sub, regrid = _on_grid(da.to_dataset(name=var), grid)
     a = sub[var].reindex(time=hours).transpose("time", "y", "x").values.astype("float32")
-    return a, f"{var}, hourly max of 15-min values ({ds.attrs.get('mapping_method', 'gridded')}{regrid}); NaN outside reported counties"
+    return a, (f"Eagle-I county reports of {var.replace('_', ' ')}, split across cells by overlap area "
+               f"({ds.attrs.get('mapping_method', 'gridded')}{regrid}); hourly max of 15-min values")
 
 
 def load_fire_polygons(entry, hours, grid, **_):

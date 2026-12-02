@@ -29,6 +29,8 @@
    "region_file": null,
    "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 8 daily files, 192/192 hours with data",
    "dataset": "geoe_noaa_2024_may",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "geoelectric_noaa",
     "version": 1,
@@ -83,6 +85,8 @@
    "region_file": null,
    "source": "47,711 SWDI records (nx3hail_20240508_20240515.csv), hourly max MAXSIZE per cell",
    "dataset": "swdi_2024_may_hail",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "large_hail_radar",
     "version": 1,
@@ -137,6 +141,8 @@
    "region_file": null,
    "source": "4,094 SWDI records (nx3tvs_20240508_20240515.csv), hourly count per cell",
    "dataset": "swdi_2024_may_tvs",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "tornado_signature",
     "version": 1,
@@ -179,7 +185,7 @@
   },
   {
    "key": "outage",
-   "label": "Power outages (Eagle-I customers out)",
+   "label": "Power outages (Eagle-I customers out, estimated per cell)",
    "short": "Outages",
    "units": "customers",
    "family": "disruption",
@@ -189,8 +195,10 @@
    "ramp": "sequential",
    "file": "outage.f32.gz",
    "region_file": null,
-   "source": "customers_out, hourly max of 15-min values (area_weighted_polygon_intersection_no_nearest_fallback); NaN outside reported counties",
+   "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback); hourly max of 15-min values",
    "dataset": "eaglei_2024",
+   "estimate": true,
+   "caveat": "Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities; the team's pipeline splits each county's count across the cells it overlaps in proportion to area, assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md). Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power; blank cells have no reporting county.",
    "definition": {
     "id": "power_outage_eaglei",
     "version": 1,
@@ -216,7 +224,7 @@
     "min_duration_h": 1.0,
     "bridge_missing": false,
     "region": "CONUS",
-    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap."
+    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap. Values are estimates per cell: Eagle-I county counts of customers (utility accounts, not people) split across cells by overlap area."
    },
    "warnings": [
     "power_outage_eaglei@v1 is a draft: it can still change without a new version."
@@ -266,5 +274,5 @@
    "reason": "FileNotFoundError: no fires_analysis_grid_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/fires_analysis_grid_2024event"
   }
  ],
- "built": "2026-12-02T05:59Z"
+ "built": "2026-12-02T06:29Z"
 }

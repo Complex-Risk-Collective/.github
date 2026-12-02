@@ -29,6 +29,8 @@
    "region_file": null,
    "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 30 daily files, 692/720 hours with data",
    "dataset": "geoe_noaa_2024_jun",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "geoelectric_noaa",
     "version": 1,
@@ -83,6 +85,8 @@
    "region_file": null,
    "source": "14 fire-event polygons active in the window (fire_events.gpkg); km2 of the cell inside the event's final perimeter, on every hour from start_date to end_date",
    "dataset": "fire_events",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "wildfire_event_area",
     "version": 1,
@@ -125,7 +129,7 @@
   },
   {
    "key": "outage",
-   "label": "Power outages (Eagle-I customers out)",
+   "label": "Power outages (Eagle-I customers out, estimated per cell)",
    "short": "Outages",
    "units": "customers",
    "family": "disruption",
@@ -135,8 +139,10 @@
    "ramp": "sequential",
    "file": "outage.f32.gz",
    "region_file": null,
-   "source": "customers_out, hourly max of 15-min values (area_weighted_polygon_intersection_no_nearest_fallback); NaN outside reported counties",
+   "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback); hourly max of 15-min values",
    "dataset": "eaglei_2024",
+   "estimate": true,
+   "caveat": "Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities; the team's pipeline splits each county's count across the cells it overlaps in proportion to area, assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md). Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power; blank cells have no reporting county.",
    "definition": {
     "id": "power_outage_eaglei",
     "version": 1,
@@ -162,7 +168,7 @@
     "min_duration_h": 1.0,
     "bridge_missing": false,
     "region": "CONUS",
-    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap."
+    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap. Values are estimates per cell: Eagle-I county counts of customers (utility accounts, not people) split across cells by overlap area."
    },
    "warnings": [
     "power_outage_eaglei@v1 is a draft: it can still change without a new version."
@@ -218,5 +224,5 @@
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
   }
  ],
- "built": "2026-12-02T05:59Z"
+ "built": "2026-12-02T06:29Z"
 }

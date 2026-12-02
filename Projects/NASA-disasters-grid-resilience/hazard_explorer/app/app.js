@@ -640,7 +640,10 @@ function buildVarCards() {
 
     const range = h('div', { class: 'status muted',
       text: `event range ${fmt(st.min)}–${fmt(st.max)} ${v.units} · p99 ${fmt(st.p99)} · valid ${Math.round(st.valid_frac * 100)}%` });
-    card.append(head, defLine, ...warns, h('div', { class: 'row' }, mode, dir), absRow, pctRow, ep, range, h('div', { class: 'status', 'data-status': '' }));
+    const caveat = v.caveat ? [h('details', { class: 'caveat' },
+      h('summary', {}, h('span', { 'aria-hidden': 'true', text: 'ℹ ' }), document.createTextNode('Estimated per cell: how these numbers are made')),
+      h('p', { text: v.caveat }))] : [];
+    card.append(head, defLine, ...warns, ...caveat, h('div', { class: 'row' }, mode, dir), absRow, pctRow, ep, range, h('div', { class: 'status', 'data-status': '' }));
     list.append(card);
   }
 }
@@ -698,6 +701,11 @@ function shortName(v) {
   return v.short || v.label;
 }
 
+// Values that are modelled rather than observed per cell (e.g. Eagle-I, split from counties by area) show as estimates.
+function valueText(v, x) {
+  return v.estimate && Number.isFinite(x) ? `≈ ${fmt(x)} ${v.units} (est.)` : `${fmt(x)} ${v.units}`;
+}
+
 function refreshCardsStatus() {
   if (!S.man) return;
   for (const v of S.vars) {
@@ -729,7 +737,7 @@ function buildDataNotes() {
   box.replaceChildren(
     h('div', { class: 'muted', text: `${S.man.title}: ${S.T} hourly steps from ${timeLabel(0)}. Grid ${S.man.grid.name || '50 km'} (${S.NX}×${S.NY}, EPSG:5070). Built ${S.man.built}.` }),
     h('ul', { class: 'notes-missing' }, S.vars.map((v) => h('li', {}, h('b', { text: shortName(v) + ': ' }),
-      document.createTextNode(`${v.definition.ref} (${v.definition.status}, hash ${v.definition.hash}). ${v.source}`)))),
+      document.createTextNode(`${v.definition.ref} (${v.definition.status}, hash ${v.definition.hash}). ${v.source}.${v.caveat ? ' ' + v.caveat : ''}`)))),
   );
   if (S.man.missing.length) {
     box.append(h('div', { text: 'Not on this machine (skipped):' }),
@@ -919,7 +927,7 @@ function renderLegend() {
   $('#lg-title').title = $('#lg-title').textContent;
   if (bg) kids.push(...colorbar(bg.key));
   const keys = S.vars.filter((v) => S.exceed[v.key]).map((v) =>
-    h('span', { class: 'key' }, h('span', { class: 'linekey', style: keyStyle(v) }), h('span', { text: shortName(v) })));
+    h('span', { class: 'key' }, h('span', { class: 'linekey', style: keyStyle(v) }), h('span', { text: shortName(v) + (v.estimate ? ' (est.)' : '') })));
   keys.push(h('span', { class: 'key' }, h('span', { class: 'flag-key' }), h('span', { text: 'flagged interaction' })));
   kids.push(h('div', { class: 'keys' }, keys));
   $('#lg-body').replaceChildren(...kids);
@@ -985,7 +993,8 @@ function drawFields() {
     let valid = 0, tot = 0;
     for (let c = 0; c < N; c++) { if (S.cfg.conusOnly && !S.inConus[c]) continue; tot++; if (v[base + c] === v[base + c]) valid++; }
     card.querySelector('.sub').textContent =
-      `threshold ${thresholdText(k)} | active cells=${S.varCount[k]?.[t] ?? 0} | valid=${Math.round(100 * valid / Math.max(1, tot))}%`;
+      `threshold ${thresholdText(k)} | active cells=${S.varCount[k]?.[t] ?? 0} | valid=${Math.round(100 * valid / Math.max(1, tot))}%`
+      + (S.byKey[k].estimate ? ' | estimated per cell' : '');
     if (S.pinned != null) { ctx.strokeStyle = css('--ink'); ctx.lineWidth = 2; ctx.strokeRect(cellX(V, S.pinned), cellY(V, S.pinned), V.cw, V.ch); }
   }
 }
@@ -1083,10 +1092,10 @@ function renderCellDetail() {
     const val = S.data[v.key][S.t * S.N + c];
     const eps = cellEpisodes(v.key, c);
     const epText = !S.exceed[v.key] ? 'switched off' : eps.length
-      ? `${eps.length} episode${eps.length > 1 ? 's' : ''} · ${eps.reduce((s, e) => s + e.t1 - e.t0 + 1, 0)} h · peak ${fmt(eps.reduce((m, e) => (v.direction === '<=' ? Math.min(m, e.peak) : Math.max(m, e.peak)), v.direction === '<=' ? Infinity : -Infinity))} ${v.units}`
+      ? `${eps.length} episode${eps.length > 1 ? 's' : ''} · ${eps.reduce((s, e) => s + e.t1 - e.t0 + 1, 0)} h · peak ${valueText(v, eps.reduce((m, e) => (v.direction === '<=' ? Math.min(m, e.peak) : Math.max(m, e.peak)), v.direction === '<=' ? Infinity : -Infinity))}`
       : 'no episodes';
     kids.push(h('div', { class: 'spark' },
-      h('div', { class: 'sp-head' }, h('span', { text: shortName(v) }), h('span', { class: 'v', text: `${fmt(val)} ${v.units}` })), cv,
+      h('div', { class: 'sp-head' }, h('span', { text: shortName(v) }), h('span', { class: 'v', text: valueText(v, val) })), cv,
       h('div', { class: 'sp-eps', text: epText })));
     requestAnimationFrame(() => drawSpark(cv, v, c));
   }
@@ -1135,7 +1144,7 @@ function showTooltip(ev, c) {
     const x = S.data[v.key][i], over = S.exceed[v.key]?.[i] === 1;
     rows.push(h('div', { class: 'tt-row' },
       h('span', { class: 'linekey', style: keyStyle(v, 2) }),
-      h('b', { text: `${fmt(x)} ${v.units}` }), h('span', { class: 'lbl', text: shortName(v) + (over ? ' · in an episode' : '') })));
+      h('b', { text: valueText(v, x) }), h('span', { class: 'lbl', text: shortName(v) + (over ? ' · in an episode' : '') })));
   }
   const fr = S.flagRules[i];
   if (fr) {
@@ -1245,7 +1254,8 @@ function effectiveDefinition(key) {
 function provenance(key) {
   const e = effectiveDefinition(key);
   return { definition: e.d.ref, hash: e.d.hash, status: e.d.status, modified: e.changed.join(',') || null,
-    threshold: e.threshold, time_window_h: e.windowH, time_stat: e.windowStat, merge_gap_h: e.mergeGapH, min_duration_h: e.minDurH };
+    threshold: e.threshold, time_window_h: e.windowH, time_stat: e.windowStat, merge_gap_h: e.mergeGapH, min_duration_h: e.minDurH,
+    ...(S.byKey[key].caveat ? { values_are_estimates: true, caveat: S.byKey[key].caveat } : {}) };
 }
 
 // Minimal YAML for plain objects (strings are JSON-quoted, which YAML reads as double-quoted scalars).
@@ -1321,6 +1331,7 @@ function exportCSV() {
       q(S.cfg.rules.filter((r, ri) => e.rules & (1 << ri)).map((r) => r.name).join('; '))].join(','));
   }
   lines.push('', `# thresholds: ${S.vars.filter((v) => S.cfg.vars[v.key].enabled).map((v) => `${v.key} ${thresholdText(v.key)}`).join(' | ')}`);
+  for (const v of S.vars.filter((x) => x.caveat && S.exceed[x.key])) lines.push(`# ${v.key}: ${v.caveat}`);
   lines.push(`# definitions: ${S.vars.filter((v) => S.exceed[v.key]).map((v) => { const p = provenance(v.key); return `${v.key}=${p.definition}#${p.hash}${p.modified ? ` (modified: ${p.modified})` : ''}`; }).join(' | ')}`);
   download(`${S.man.event_id}_episodes.csv`, lines.join('\n'), 'text/csv');
 }

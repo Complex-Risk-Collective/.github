@@ -44,7 +44,7 @@ def terrestrial_vars(weather, fires):
     ]
 
 
-EAGLEI = {"key": "outage", "label": "Power outages (Eagle-I customers out)", "short": "Outages",
+EAGLEI = {"key": "outage", "label": "Power outages (Eagle-I customers out, estimated per cell)", "short": "Outages",
           "dataset": "eaglei_2024", "opts": {"var": "customers_out"},
           "definition": "power_outage_eaglei@v1", "color_slot": 0, "ramp": "sequential"}
 

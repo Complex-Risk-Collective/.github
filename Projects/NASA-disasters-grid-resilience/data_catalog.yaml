@@ -102,3 +102,10 @@ datasets:
     grid: conus_50km_v1
     cell_statistic: sum
     description: Eagle-I customers out, 15-min, 2024, area-weighted from counties onto the v1 grid; received 2026-12-02
+    estimate: true
+    caveat: >-
+      Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities;
+      the team's pipeline splits each county's count across the cells it overlaps in proportion to area,
+      assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md).
+      Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power;
+      blank cells have no reporting county.

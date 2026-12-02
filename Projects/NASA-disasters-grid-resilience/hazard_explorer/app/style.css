@@ -140,6 +140,9 @@ input[type="number"] { width: 78px; font-variant-numeric: tabular-nums; }
   font-family: system-ui, -apple-system, sans-serif; color: var(--ink);
 }
 .warn { margin-top: 4px; font-size: 11px; color: var(--ink2); }
+.caveat { margin-top: 4px; font-size: 11px; color: var(--ink2); }
+.caveat summary { cursor: pointer; }
+.caveat p { margin: 4px 0 0; line-height: 1.45; }
 .ep-rules { margin-top: 6px; font-size: 12px; }
 .ep-rules summary { cursor: pointer; color: var(--ink2); }
 .ep-rules .row { margin-top: 4px; }

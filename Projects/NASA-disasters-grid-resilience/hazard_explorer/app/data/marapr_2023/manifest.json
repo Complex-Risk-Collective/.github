@@ -29,6 +29,8 @@
    "region_file": null,
    "source": "Eh hourly max per site (1616 sites), nearest site within 75 km",
    "dataset": "geoe_site_mcgranaghan",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "geoelectric_site_eh",
     "version": 1,
@@ -83,6 +85,8 @@
    "region_file": null,
    "source": "MultiSensor_QPE_01H_Pass2_00.00 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "heavy_rain_1h",
     "version": 1,
@@ -137,6 +141,8 @@
    "region_file": null,
    "source": "i10fg from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "damaging_gust",
     "version": 1,
@@ -191,6 +197,8 @@
    "region_file": null,
    "source": "t2m from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "extreme_heat",
     "version": 1,
@@ -245,6 +253,8 @@
    "region_file": null,
    "source": "MESH_00.50 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "large_hail_mesh",
     "version": 1,
@@ -301,6 +311,8 @@
    "region_file": null,
    "source": "RotationTrackML60min_00.50 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "rotation_track",
     "version": 1,
@@ -357,6 +369,8 @@
    "region_file": null,
    "source": "FLASH_QPE_ARIMAX_00.00 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "weather_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "extreme_rain_ari",
     "version": 1,
@@ -411,6 +425,8 @@
    "region_file": null,
    "source": "frp from fires_analysis_grid (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
    "dataset": "fires_2023_marapr",
+   "estimate": false,
+   "caveat": "",
    "definition": {
     "id": "active_fire_frp",
     "version": 1,
@@ -453,5 +469,5 @@
   }
  ],
  "missing": [],
- "built": "2026-12-02T05:59Z"
+ "built": "2026-12-02T06:29Z"
 }

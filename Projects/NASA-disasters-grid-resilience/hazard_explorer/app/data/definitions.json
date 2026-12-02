@@ -267,7 +267,7 @@
   "min_duration_h": 1.0,
   "bridge_missing": false,
   "region": "CONUS",
-  "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap."
+  "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap. Values are estimates per cell: Eagle-I county counts of customers (utility accounts, not people) split across cells by overlap area."
  },
  "rotation_track@v1": {
   "id": "rotation_track",

@@ -103,7 +103,8 @@ def build_event(event_id, states):
                              "give one of them a free slot in events.py (8 slots, one hazard each)")
         slots[spec["color_slot"]] = spec["key"]
         a = np.ascontiguousarray(a, dtype="<f4")
-        with gzip.open(out_dir / f"{spec['key']}.f32.gz", "wb", compresslevel=6) as fh:
+        # mtime=0 keeps the bytes identical across rebuilds of unchanged data, so git only sees real changes
+        with gzip.GzipFile(out_dir / f"{spec['key']}.f32.gz", "wb", compresslevel=6, mtime=0) as fh:
             fh.write(a.tobytes())
         region_file = None
         if defn.doc["region"] != "CONUS":
@@ -119,6 +120,7 @@ def build_event(event_id, states):
             "threshold": t.get("value", st.get("p99", 0.0)),
             "color_slot": spec["color_slot"], "ramp": spec["ramp"], "file": f"{spec['key']}.f32.gz",
             "region_file": region_file, "source": note, "dataset": spec["dataset"],
+            "estimate": bool(entry.get("estimate")), "caveat": " ".join((entry.get("caveat") or "").split()),
             "definition": md, "warnings": warnings_for(defn, entry), "stats": st,
         })
         print(f"  ✓ {spec['key']:14s} {defn.ref:24s} valid {st['valid_frac']:.0%}  max {st.get('max', float('nan')):.4g} {md['variable']['units']}  | {note}")
