@@ -11,7 +11,7 @@ cd Projects/NASA-disasters-grid-resilience/hazard_explorer
 python -m http.server 8765 -d app       # then open http://localhost:8765
 ```
 
-To rebuild the data (after changing `events.py` or adding inputs), use any env with xarray, geopandas, scipy, pyproj and requests, for example the project's `src/environment.yml`:
+To rebuild the data (after changing `events.py` or adding inputs), use any env with xarray, geopandas, scipy, pyproj and requests, for example the project's `environment.yml`:
 
 ```bash
 python build_data.py                    # all events, or: python build_data.py marapr_2023
