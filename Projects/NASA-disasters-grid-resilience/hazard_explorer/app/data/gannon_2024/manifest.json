@@ -5,10 +5,11 @@
  "n_hours": 192,
  "step_hours": 1,
  "grid": {
-  "nx": 104,
-  "ny": 55,
-  "x0_km": -2917.5417732214532,
-  "y0_km": 666.7602816442393,
+  "name": "analysis_grid_CONUS_50km_v1",
+  "nx": 107,
+  "ny": 67,
+  "x0_km": -3112.6430137854004,
+  "y0_km": 47.38194557765442,
   "dx_km": 50.0,
   "dy_km": 50.0,
   "crs": "EPSG:5070"
@@ -17,37 +18,99 @@
   {
    "key": "space_weather",
    "label": "Geoelectric field |E| (NOAA SWPC)",
+   "short": "Space weather",
    "units": "mV/km",
    "family": "space_weather",
    "direction": ">=",
-   "threshold": 1000.0,
+   "threshold": 1000,
    "color_slot": 7,
    "ramp": "sequential",
-   "file": "space_weather.f32",
-   "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 8 daily files",
+   "file": "space_weather.f32.gz",
+   "region_file": null,
+   "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 8 daily files, 192/192 hours with data",
+   "dataset": "geoe_noaa_2024_may",
+   "definition": {
+    "id": "geoelectric_noaa",
+    "version": 1,
+    "ref": "geoelectric_noaa@v1",
+    "hash": "e5d8a6259bf4",
+    "status": "provisional",
+    "label": "Geoelectric field |E| (NOAA SWPC)",
+    "family": "space_weather",
+    "variable": {
+     "name": "E_mag",
+     "units": "mV/km",
+     "product": "NOAA SWPC empirical EMTF geoelectric field, hourly max of 1-min |E|"
+    },
+    "cell_aggregation": "nearest_site",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1000
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. The team plans an absolute mV/km threshold with persistence and support rules (multihazard_database_plan.md)."
+   },
+   "warnings": [],
    "stats": {
-    "valid_frac": 0.6161,
+    "valid_frac": 0.4977,
     "min": 0.12997302412986755,
-    "p01": 0.765307011604309,
-    "p50": 10.543370246887207,
-    "p99": 654.8716491699224,
-    "p999": 1378.0390625,
-    "max": 3945.646240234375,
+    "p01": 0.7648260176181794,
+    "p50": 10.403571128845215,
+    "p99": 648.3064361572265,
+    "p999": 1379.4124755859375,
+    "max": 4755.33251953125,
     "pos_frac": 1.0,
-    "pos_p99": 654.8716430664062
+    "pos_p99": 648.3064575195312
    }
   },
   {
    "key": "hail_swdi",
    "label": "Radar hail size (NEXRAD level 3)",
+   "short": "Hail (radar)",
    "units": "in",
    "family": "terrestrial",
    "direction": ">=",
    "threshold": 1.0,
    "color_slot": 3,
    "ramp": "sequential",
-   "file": "hail_swdi.f32",
+   "file": "hail_swdi.f32.gz",
+   "region_file": null,
    "source": "47,711 SWDI records (nx3hail_20240508_20240515.csv), hourly max MAXSIZE per cell",
+   "dataset": "swdi_2024_may_hail",
+   "definition": {
+    "id": "large_hail_radar",
+    "version": 1,
+    "ref": "large_hail_radar@v1",
+    "hash": "e31f37a582fd",
+    "status": "provisional",
+    "label": "Large hail (NEXRAD level 3)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "MAXSIZE",
+     "units": "in",
+     "product": "NCEI SWDI nx3hail, max per cell-hour"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1.0
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+   },
+   "warnings": [],
    "stats": {
     "valid_frac": 1.0,
     "min": 0.0,
@@ -56,21 +119,52 @@
     "p99": 0.0,
     "p999": 1.5,
     "max": 4.0,
-    "pos_frac": 0.0034,
+    "pos_frac": 0.003,
     "pos_p99": 4.0
    }
   },
   {
    "key": "tvs",
    "label": "Tornado vortex signatures (NEXRAD level 3)",
-   "units": "count / h",
+   "short": "Tornado sig.",
+   "units": "count",
    "family": "terrestrial",
    "direction": ">=",
-   "threshold": 1.0,
+   "threshold": 1,
    "color_slot": 5,
    "ramp": "sequential",
-   "file": "tvs.f32",
+   "file": "tvs.f32.gz",
+   "region_file": null,
    "source": "4,094 SWDI records (nx3tvs_20240508_20240515.csv), hourly count per cell",
+   "dataset": "swdi_2024_may_tvs",
+   "definition": {
+    "id": "tornado_signature",
+    "version": 1,
+    "ref": "tornado_signature@v1",
+    "hash": "9c02680dc363",
+    "status": "provisional",
+    "label": "Tornado vortex signature (NEXRAD level 3)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "TVS count",
+     "units": "count",
+     "product": "NCEI SWDI nx3tvs, detections per cell-hour"
+    },
+    "cell_aggregation": "count",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+   },
+   "warnings": [],
    "stats": {
     "valid_frac": 1.0,
     "min": 0.0,
@@ -78,9 +172,65 @@
     "p50": 0.0,
     "p99": 0.0,
     "p999": 0.0,
-    "max": 91.0,
-    "pos_frac": 0.0008,
-    "pos_p99": 46.95000076293945
+    "max": 108.0,
+    "pos_frac": 0.0006,
+    "pos_p99": 43.0
+   }
+  },
+  {
+   "key": "outage",
+   "label": "Power outages (Eagle-I customers out)",
+   "short": "Outages",
+   "units": "customers",
+   "family": "disruption",
+   "direction": ">=",
+   "threshold": 1000,
+   "color_slot": 0,
+   "ramp": "sequential",
+   "file": "outage.f32.gz",
+   "region_file": null,
+   "source": "customers_out, hourly max of 15-min values (area_weighted_polygon_intersection_no_nearest_fallback); NaN outside reported counties",
+   "dataset": "eaglei_2024",
+   "definition": {
+    "id": "power_outage_eaglei",
+    "version": 1,
+    "ref": "power_outage_eaglei@v1",
+    "hash": "9bcbdd36eadc",
+    "status": "draft",
+    "label": "Power outage (Eagle-I customers out)",
+    "family": "disruption",
+    "variable": {
+     "name": "customers_out",
+     "units": "customers",
+     "product": "Eagle-I on the v1 grid, hourly max of 15-min values"
+    },
+    "cell_aggregation": "sum",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1000
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 1.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap."
+   },
+   "warnings": [
+    "power_outage_eaglei@v1 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.4698,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.19866372644901276,
+    "p99": 835.9585083007811,
+    "p999": 6895.967724609453,
+    "max": 65018.17578125,
+    "pos_frac": 0.6035,
+    "pos_p99": 1421.2337646484375
    }
   }
  ],
@@ -88,33 +238,33 @@
   {
    "key": "precip_1h",
    "label": "1-h gauge-corrected precipitation",
+   "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "gust",
    "label": "10-m wind gust",
+   "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "t2m",
    "label": "2-m temperature",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
-  },
-  {
-   "key": "hail",
-   "label": "Estimated hail size (MESH, 50 km cell mean)",
+   "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "flash_ari",
-   "label": "Rainfall recurrence interval (FLASH ARI max, cell mean)",
+   "label": "Rainfall recurrence interval (FLASH ARI max)",
+   "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "frp",
    "label": "Active fire (fire radiative power)",
+   "dataset": "fires_2024_may",
    "reason": "FileNotFoundError: no fires_analysis_grid_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/fires_analysis_grid_2024event"
   }
  ],
- "built": "2026-11-18T05:25Z"
+ "built": "2026-12-02T05:59Z"
 }

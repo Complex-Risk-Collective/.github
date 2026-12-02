@@ -1,0 +1,353 @@
+{
+ "active_fire_frp@v1": {
+  "id": "active_fire_frp",
+  "version": 1,
+  "ref": "active_fire_frp@v1",
+  "hash": "65ac546694fd",
+  "status": "provisional",
+  "label": "Active fire (fire radiative power)",
+  "family": "wildfire",
+  "variable": {
+   "name": "frp",
+   "units": "MW",
+   "product": "team FRP daily grids"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 100
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Fires nearly every hour in 2023 (many small burns); being replaced by identified fire-event polygons (wildfire_event_area)."
+ },
+ "damaging_gust@v1": {
+  "id": "damaging_gust",
+  "version": 1,
+  "ref": "damaging_gust@v1",
+  "hash": "1001b075b5b8",
+  "status": "provisional",
+  "label": "Damaging wind gust",
+  "family": "terrestrial",
+  "variable": {
+   "name": "i10fg",
+   "units": "m/s",
+   "product": "RTMA 10 m gust"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 25
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max."
+ },
+ "extreme_heat@v1": {
+  "id": "extreme_heat",
+  "version": 1,
+  "ref": "extreme_heat@v1",
+  "hash": "4ba573d5ccce",
+  "status": "provisional",
+  "label": "Extreme heat (2 m temperature)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "t2m",
+   "units": "°C",
+   "product": "RTMA 2 m temperature (K - 273.15)"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 35
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. The team prefers month/climatology-conditioned heat definitions with duration rules."
+ },
+ "extreme_rain_ari@v1": {
+  "id": "extreme_rain_ari",
+  "version": 1,
+  "ref": "extreme_rain_ari@v1",
+  "hash": "3ab7b7eaed75",
+  "status": "provisional",
+  "label": "Extreme rainfall (recurrence interval)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "FLASH_QPE_ARIMAX_00.00",
+   "units": "years",
+   "product": "MRMS FLASH max ARI"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 10
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+ },
+ "geoelectric_noaa@v1": {
+  "id": "geoelectric_noaa",
+  "version": 1,
+  "ref": "geoelectric_noaa@v1",
+  "hash": "e5d8a6259bf4",
+  "status": "provisional",
+  "label": "Geoelectric field |E| (NOAA SWPC)",
+  "family": "space_weather",
+  "variable": {
+   "name": "E_mag",
+   "units": "mV/km",
+   "product": "NOAA SWPC empirical EMTF geoelectric field, hourly max of 1-min |E|"
+  },
+  "cell_aggregation": "nearest_site",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 1000
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. The team plans an absolute mV/km threshold with persistence and support rules (multihazard_database_plan.md)."
+ },
+ "geoelectric_site_eh@v1": {
+  "id": "geoelectric_site_eh",
+  "version": 1,
+  "ref": "geoelectric_site_eh@v1",
+  "hash": "afdfaa806579",
+  "status": "provisional",
+  "label": "Geoelectric Eh (McGranaghan site product)",
+  "family": "space_weather",
+  "variable": {
+   "name": "Eh",
+   "units": "source units",
+   "product": "McGranaghan site product, hourly max per site"
+  },
+  "cell_aggregation": "nearest_site",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 150
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Provisional until the units of Eh are confirmed."
+ },
+ "heavy_rain_1h@v1": {
+  "id": "heavy_rain_1h",
+  "version": 1,
+  "ref": "heavy_rain_1h@v1",
+  "hash": "afb71a78e844",
+  "status": "provisional",
+  "label": "Heavy 1-h rainfall",
+  "family": "terrestrial",
+  "variable": {
+   "name": "MultiSensor_QPE_01H_Pass2_00.00",
+   "units": "mm",
+   "product": "MRMS gauge-corrected 1-h QPE"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 25
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max."
+ },
+ "large_hail_mesh@v1": {
+  "id": "large_hail_mesh",
+  "version": 1,
+  "ref": "large_hail_mesh@v1",
+  "hash": "ceeaf8db9253",
+  "status": "provisional",
+  "label": "Large hail (MRMS MESH)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "MESH_00.50",
+   "units": "mm",
+   "product": "MRMS MESH, -1 (no hail) set to 0"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 3.6847
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. PLACEHOLDER: cell-mean MESH never reaches point-scale hail sizes. Replace with a physical size (e.g. 25.4 mm) on the cell-max products."
+ },
+ "large_hail_radar@v1": {
+  "id": "large_hail_radar",
+  "version": 1,
+  "ref": "large_hail_radar@v1",
+  "hash": "e31f37a582fd",
+  "status": "provisional",
+  "label": "Large hail (NEXRAD level 3)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "MAXSIZE",
+   "units": "in",
+   "product": "NCEI SWDI nx3hail, max per cell-hour"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 1.0
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+ },
+ "power_outage_eaglei@v1": {
+  "id": "power_outage_eaglei",
+  "version": 1,
+  "ref": "power_outage_eaglei@v1",
+  "hash": "9bcbdd36eadc",
+  "status": "draft",
+  "label": "Power outage (Eagle-I customers out)",
+  "family": "disruption",
+  "variable": {
+   "name": "customers_out",
+   "units": "customers",
+   "product": "Eagle-I on the v1 grid, hourly max of 15-min values"
+  },
+  "cell_aggregation": "sum",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 1000
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 1.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap."
+ },
+ "rotation_track@v1": {
+  "id": "rotation_track",
+  "version": 1,
+  "ref": "rotation_track@v1",
+  "hash": "b9b957c4e0ef",
+  "status": "provisional",
+  "label": "Rotation track (MRMS, 60 min)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "RotationTrackML60min_00.50",
+   "units": "0.001 s-1",
+   "product": "MRMS RotationTrackML60min"
+  },
+  "cell_aggregation": "mean",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 3.3874
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. PLACEHOLDER for the same reason as large_hail_mesh."
+ },
+ "tornado_signature@v1": {
+  "id": "tornado_signature",
+  "version": 1,
+  "ref": "tornado_signature@v1",
+  "hash": "9c02680dc363",
+  "status": "provisional",
+  "label": "Tornado vortex signature (NEXRAD level 3)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "TVS count",
+   "units": "count",
+   "product": "NCEI SWDI nx3tvs, detections per cell-hour"
+  },
+  "cell_aggregation": "count",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 1
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+ },
+ "wildfire_event_area@v1": {
+  "id": "wildfire_event_area",
+  "version": 1,
+  "ref": "wildfire_event_area@v1",
+  "hash": "c79baf800d98",
+  "status": "provisional",
+  "label": "Active fire event (identified polygons)",
+  "family": "wildfire",
+  "variable": {
+   "name": "burned_area",
+   "units": "km2",
+   "product": "fire_events.gpkg: km2 of the cell inside an active event's final perimeter"
+  },
+  "cell_aggregation": "area",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 1.0
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "The polygon is the event's final perimeter, applied on every hour from start_date to end_date, so early hours overstate the burning area."
+ }
+}
