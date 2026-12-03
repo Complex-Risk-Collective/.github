@@ -1,0 +1,547 @@
+{
+ "event_id": "june_2024",
+ "title": "June 2024 proving ground",
+ "start": "2024-06-01T00:00:00Z",
+ "n_hours": 720,
+ "step_hours": 1,
+ "grid": {
+  "name": "analysis_grid_CONUS_50km",
+  "key": "conus_50km_weather",
+  "nx": 104,
+  "ny": 55,
+  "x0_km": -2917.5417732214532,
+  "y0_km": 666.7602816442393,
+  "dx_km": 50.0,
+  "dy_km": 50.0,
+  "crs": "EPSG:5070"
+ },
+ "variables": [
+  {
+   "key": "space_weather",
+   "label": "Geoelectric field |E| (NOAA SWPC)",
+   "short": "Space weather",
+   "units": "mV/km",
+   "family": "space_weather",
+   "direction": ">=",
+   "threshold": 1000,
+   "color_slot": 7,
+   "ramp": "sequential",
+   "file": "space_weather.f32.gz",
+   "region_file": null,
+   "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 30 daily files, 692/720 hours with data",
+   "dataset": "geoe_noaa_2024_jun",
+   "cell_statistic": "nearest_site",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "geoelectric_noaa",
+    "version": 1,
+    "ref": "geoelectric_noaa@v1",
+    "hash": "e5d8a6259bf4",
+    "status": "provisional",
+    "label": "Geoelectric field |E| (NOAA SWPC)",
+    "family": "space_weather",
+    "variable": {
+     "name": "E_mag",
+     "units": "mV/km",
+     "product": "NOAA SWPC empirical EMTF geoelectric field, hourly max of 1-min |E|"
+    },
+    "cell_aggregation": "nearest_site",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1000
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. The team plans an absolute mV/km threshold with persistence and support rules (multihazard_database_plan.md)."
+   },
+   "warnings": [],
+   "stats": {
+    "valid_frac": 0.5921,
+    "min": 0.04211894050240517,
+    "p01": 0.572314305305481,
+    "p50": 5.375575304031372,
+    "p99": 90.9101889801026,
+    "p999": 252.93519541931278,
+    "max": 1440.601806640625,
+    "pos_frac": 1.0,
+    "pos_p99": 90.91018676757812
+   }
+  },
+  {
+   "key": "fire",
+   "label": "Active fire events (identified polygons)",
+   "short": "Fire",
+   "units": "km2",
+   "family": "wildfire",
+   "direction": ">=",
+   "threshold": 1.0,
+   "color_slot": 4,
+   "ramp": "sequential",
+   "file": "fire.f32.gz",
+   "region_file": null,
+   "source": "14 fire-event polygons active in the window (fire_events.gpkg); km2 of the cell inside the event's final perimeter, on every hour from start_date to end_date",
+   "dataset": "fire_events",
+   "cell_statistic": "area",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "wildfire_event_area",
+    "version": 1,
+    "ref": "wildfire_event_area@v1",
+    "hash": "c79baf800d98",
+    "status": "provisional",
+    "label": "Active fire event (identified polygons)",
+    "family": "wildfire",
+    "variable": {
+     "name": "burned_area",
+     "units": "km2",
+     "product": "fire_events.gpkg: km2 of the cell inside an active event's final perimeter"
+    },
+    "cell_aggregation": "area",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1.0
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "The polygon is the event's final perimeter, applied on every hour from start_date to end_date, so early hours overstate the burning area."
+   },
+   "warnings": [],
+   "stats": {
+    "valid_frac": 1.0,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 0.0,
+    "p999": 0.0,
+    "max": 87.5170669555664,
+    "pos_frac": 0.0006,
+    "pos_p99": 87.5170669555664
+   }
+  },
+  {
+   "key": "outage",
+   "label": "Power outages (Eagle-I customers out, estimated per cell)",
+   "short": "Outages",
+   "units": "customers",
+   "family": "disruption",
+   "direction": ">=",
+   "threshold": 1000,
+   "color_slot": 0,
+   "ramp": "sequential",
+   "file": "outage.f32.gz",
+   "region_file": null,
+   "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback, re-aggregated by area overlap from the 107x67 grid; 2.4% of customer-hours fall outside this grid and are dropped); hourly max of 15-min values",
+   "dataset": "eaglei_2024",
+   "cell_statistic": "sum",
+   "estimate": true,
+   "caveat": "Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities; the team's pipeline splits each county's count across the cells it overlaps in proportion to area, assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md). Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power; blank cells have no reporting county.",
+   "definition": {
+    "id": "power_outage_eaglei",
+    "version": 1,
+    "ref": "power_outage_eaglei@v1",
+    "hash": "9bcbdd36eadc",
+    "status": "draft",
+    "label": "Power outage (Eagle-I customers out)",
+    "family": "disruption",
+    "variable": {
+     "name": "customers_out",
+     "units": "customers",
+     "product": "Eagle-I on the v1 grid, hourly max of 15-min values"
+    },
+    "cell_aggregation": "sum",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1000
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 1.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "Cell-level display definition for the dashboard. The team's production impact-episode definition is county-level (county_p99 with 1 h gap bridging and a 30 min minimum, decisions.md); this one borrows its 1 h merge gap. Values are estimates per cell: Eagle-I county counts of customers (utility accounts, not people) split across cells by overlap area."
+   },
+   "warnings": [
+    "power_outage_eaglei@v1 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.608,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.6292030513286591,
+    "p99": 619.2216186523438,
+    "p999": 3830.988312500048,
+    "max": 49027.55859375,
+    "pos_frac": 0.7551,
+    "pos_p99": 786.5339965820312
+   }
+  },
+  {
+   "key": "precip_1h",
+   "label": "1-h gauge-corrected precipitation (cell max)",
+   "short": "Precip",
+   "units": "mm",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 25,
+   "color_slot": 1,
+   "ramp": "sequential",
+   "file": "precip_1h.f32.gz",
+   "region_file": null,
+   "source": "MultiSensor_QPE_01H_Pass2_00.00 from weather_CONUS v2.1 (30/30 daily files; cell max)",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "max",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "heavy_rain_1h",
+    "version": 2,
+    "ref": "heavy_rain_1h@v2",
+    "hash": "957e1ef0832c",
+    "status": "draft",
+    "label": "Heavy 1-h rainfall",
+    "family": "terrestrial",
+    "variable": {
+     "name": "MultiSensor_QPE_01H_Pass2_00.00",
+     "units": "mm",
+     "product": "MRMS gauge-corrected 1-h QPE, cell max (v2.1)"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 25
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. Frequent on cell maxima: a single 1 km pixel can pass it, so a time window or minimum duration may be needed."
+   },
+   "warnings": [
+    "heavy_rain_1h@v2 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.9797,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 18.399999618530273,
+    "p999": 46.900001525878906,
+    "max": 178.10000610351562,
+    "pos_frac": 0.1487,
+    "pos_p99": 41.900001525878906
+   }
+  },
+  {
+   "key": "gust",
+   "label": "10-m wind gust (cell max)",
+   "short": "Gust",
+   "units": "m/s",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 25,
+   "color_slot": 2,
+   "ramp": "sequential",
+   "file": "gust.f32.gz",
+   "region_file": null,
+   "source": "i10fg from weather_CONUS v2.1 (30/30 daily files; cell max)",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "max",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "damaging_gust",
+    "version": 2,
+    "ref": "damaging_gust@v2",
+    "hash": "08ca37dd4f74",
+    "status": "draft",
+    "label": "Damaging wind gust",
+    "family": "terrestrial",
+    "variable": {
+     "name": "i10fg",
+     "units": "m/s",
+     "product": "RTMA 10 m gust, cell max (v2.1)"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 25
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team."
+   },
+   "warnings": [
+    "damaging_gust@v2 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 1.0,
+    "min": 0.3700000047683716,
+    "p01": 2.4600000381469727,
+    "p50": 8.40999984741211,
+    "p99": 20.5,
+    "p999": 26.639999389648438,
+    "max": 47.13999938964844,
+    "pos_frac": 1.0,
+    "pos_p99": 20.5
+   }
+  },
+  {
+   "key": "t2m",
+   "label": "2-m temperature (cell mean)",
+   "short": "Temp",
+   "units": "°C",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 35,
+   "color_slot": 8,
+   "ramp": "diverging",
+   "file": "t2m.f32.gz",
+   "region_file": null,
+   "source": "t2m from weather_CONUS v2.1 (30/30 daily files; cell mean)",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "mean",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "extreme_heat",
+    "version": 1,
+    "ref": "extreme_heat@v1",
+    "hash": "4ba573d5ccce",
+    "status": "provisional",
+    "label": "Extreme heat (2 m temperature)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "t2m",
+     "units": "°C",
+     "product": "RTMA 2 m temperature (K - 273.15)"
+    },
+    "cell_aggregation": "mean",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 35
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. The team prefers month/climatology-conditioned heat definitions with duration rules."
+   },
+   "warnings": [],
+   "stats": {
+    "valid_frac": 1.0,
+    "min": -6.23345947265625,
+    "p01": 4.722410888671875,
+    "p50": 19.444488525390625,
+    "p99": 36.306152648925774,
+    "p999": 40.522656524658274,
+    "max": 46.0626220703125,
+    "pos_frac": 0.9993,
+    "pos_p99": 36.307342529296875
+   }
+  },
+  {
+   "key": "hail",
+   "label": "Estimated hail size (MRMS MESH, cell max)",
+   "short": "Hail (MESH)",
+   "units": "mm",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 25.4,
+   "color_slot": 3,
+   "ramp": "sequential",
+   "file": "hail.f32.gz",
+   "region_file": null,
+   "source": "MESH_Max_60min_00.50 from weather_CONUS v2.1 (30/30 daily files; cell max)",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "max",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "large_hail_mesh",
+    "version": 2,
+    "ref": "large_hail_mesh@v2",
+    "hash": "6137e8149830",
+    "status": "draft",
+    "label": "Large hail (MRMS MESH)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "MESH_Max_60min_00.50",
+     "units": "mm",
+     "product": "MRMS MESH, 60-min max track, cell max (v2.1)"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 25.4
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. The v2.1 product renamed the variable from MESH_00.50 to MESH_Max_60min_00.50."
+   },
+   "warnings": [
+    "large_hail_mesh@v2 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.9,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 9.100000381469727,
+    "p999": 30.799999237060547,
+    "max": 207.8000030517578,
+    "pos_frac": 0.0424,
+    "pos_p99": 41.599998474121094
+   }
+  },
+  {
+   "key": "rotation",
+   "label": "Rotation track, 60 min (MRMS, cell max)",
+   "short": "Rotation",
+   "units": "0.001 s-1",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 20,
+   "color_slot": 5,
+   "ramp": "sequential",
+   "file": "rotation.f32.gz",
+   "region_file": null,
+   "source": "RotationTrackML60min_00.50 from weather_CONUS v2.1 (30/30 daily files; cell max)",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "max",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "rotation_track",
+    "version": 2,
+    "ref": "rotation_track@v2",
+    "hash": "ce8a976526c7",
+    "status": "draft",
+    "label": "Rotation track (MRMS, 60 min)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "RotationTrackML60min_00.50",
+     "units": "0.001 s-1",
+     "product": "MRMS RotationTrackML60min, cell max (v2.1)"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 20
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. Needs a physical criterion from the literature or SPC rotation-track practice before it leaves draft."
+   },
+   "warnings": [
+    "rotation_track@v2 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.9799,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 10.0,
+    "p999": 23.0,
+    "max": 108.0,
+    "pos_frac": 0.0917,
+    "pos_p99": 24.0
+   }
+  },
+  {
+   "key": "flash_ari",
+   "label": "Rainfall recurrence interval (FLASH ARI max, cell max)",
+   "short": "Rain ARI",
+   "units": "years",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 10,
+   "color_slot": 6,
+   "ramp": "sequential",
+   "file": "flash_ari.f32.gz",
+   "region_file": null,
+   "source": "FLASH_QPE_ARIMAX_00.00 from weather_CONUS v2.1 (30/30 daily files; cell max; missing on 20240626 (NaN))",
+   "dataset": "weather_2024_jun",
+   "cell_statistic": "max",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "extreme_rain_ari",
+    "version": 2,
+    "ref": "extreme_rain_ari@v2",
+    "hash": "15558ee69d59",
+    "status": "draft",
+    "label": "Extreme rainfall (recurrence interval)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "FLASH_QPE_ARIMAX_00.00",
+     "units": "years",
+     "product": "MRMS FLASH max ARI, cell max (v2.1)"
+    },
+    "cell_aggregation": "max",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 10
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. ARI is capped at 200 years in the product. Missing on 2024-06-26 in the June delivery."
+   },
+   "warnings": [
+    "extreme_rain_ari@v2 is a draft: it can still change without a new version."
+   ],
+   "stats": {
+    "valid_frac": 0.5643,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 7.050000190734863,
+    "p999": 200.0,
+    "max": 200.0,
+    "pos_frac": 0.0293,
+    "pos_p99": 200.0
+   }
+  }
+ ],
+ "missing": [],
+ "built": "2026-12-03T04:21Z"
+}

@@ -1,0 +1,19 @@
+{
+ "default": "conus_50km_weather",
+ "grids": [
+  {
+   "key": "conus_50km_weather",
+   "label": "Weather grid (104×55)",
+   "note": "The terrestrial weather's own grid: weather values are exact. Eagle-I is re-aggregated onto it by area. Southern Florida and the southern tip of Texas are outside the grid.",
+   "nx": 104,
+   "ny": 55
+  },
+  {
+   "key": "conus_50km_v1",
+   "label": "v1 grid (107×67)",
+   "note": "The team's v1 grid, covering all of CONUS: Eagle-I is native. Weather is moved to the nearest v1 cell (up to about 20 km) and has no data south of about 28° N in Texas and Florida.",
+   "nx": 107,
+   "ny": 67
+  }
+ ]
+}

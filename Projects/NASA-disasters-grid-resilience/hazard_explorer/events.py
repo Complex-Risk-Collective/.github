@@ -14,30 +14,53 @@ A variable whose input is missing on this machine is skipped at build time and l
 manifest, so the app can say so.
 """
 
-GRID = "conus_50km_v1"
+# Every event is built on each of these grids (keys in ../data_catalog.yaml); the app has a selector to switch.
+# Until the team settles on one grid for all products, each option trades something:
+GRIDS = {
+    "conus_50km_weather": {
+        "label": "Weather grid (104×55)",
+        "note": "The terrestrial weather's own grid: weather values are exact. Eagle-I is re-aggregated onto it by "
+                "area. Southern Florida and the southern tip of Texas are outside the grid.",
+    },
+    "conus_50km_v1": {
+        "label": "v1 grid (107×67)",
+        "note": "The team's v1 grid, covering all of CONUS: Eagle-I is native. Weather is moved to the nearest v1 "
+                "cell (up to about 20 km) and has no data south of about 28° N in Texas and Florida.",
+    },
+}
+DEFAULT_GRID = "conus_50km_weather"
+
+# Per weather product: (cell statistic, MESH variable, definition version for the cell-max-sensitive hazards).
+# v1 grids hold cell means; v2.1 holds cell maxima for MRMS and gust, so those hazards use the v2 definitions.
+WEATHER_PRODUCTS = {
+    "v1": {"mesh": "MESH_00.50", "defs": "v1", "tag": "cell mean"},
+    "v2.1": {"mesh": "MESH_Max_60min_00.50", "defs": "v2", "tag": "cell max"},
+}
 
 
-def terrestrial_vars(weather, fires):
+def terrestrial_vars(weather, fires, product="v1"):
     """Variables from the team's MRMS/RTMA and FRP daily grids (data_processing/get_aggregate_*_data.py)."""
+    p = WEATHER_PRODUCTS[product]
+    d, tag = p["defs"], p["tag"]
     return [
-        {"key": "precip_1h", "label": "1-h gauge-corrected precipitation", "short": "Precip",
+        {"key": "precip_1h", "label": f"1-h gauge-corrected precipitation ({tag})", "short": "Precip",
          "dataset": weather, "opts": {"var": "MultiSensor_QPE_01H_Pass2_00.00"},
-         "definition": "heavy_rain_1h@v1", "color_slot": 1, "ramp": "sequential"},
-        {"key": "gust", "label": "10-m wind gust", "short": "Gust",
+         "definition": f"heavy_rain_1h@{d}", "color_slot": 1, "ramp": "sequential"},
+        {"key": "gust", "label": f"10-m wind gust ({tag})", "short": "Gust",
          "dataset": weather, "opts": {"var": "i10fg"},
-         "definition": "damaging_gust@v1", "color_slot": 2, "ramp": "sequential"},
-        {"key": "t2m", "label": "2-m temperature", "short": "Temp",
+         "definition": f"damaging_gust@{d}", "color_slot": 2, "ramp": "sequential"},
+        {"key": "t2m", "label": "2-m temperature (cell mean)", "short": "Temp",
          "dataset": weather, "opts": {"var": "t2m", "offset": -273.15},
          "definition": "extreme_heat@v1", "color_slot": 8, "ramp": "diverging"},
-        {"key": "hail", "label": "Estimated hail size (MRMS MESH)", "short": "Hail (MESH)",
-         "dataset": weather, "opts": {"var": "MESH_00.50", "negative_is_zero": True},
-         "definition": "large_hail_mesh@v1", "color_slot": 3, "ramp": "sequential"},
-        {"key": "rotation", "label": "Rotation track, 60 min (MRMS)", "short": "Rotation",
+        {"key": "hail", "label": f"Estimated hail size (MRMS MESH, {tag})", "short": "Hail (MESH)",
+         "dataset": weather, "opts": {"var": p["mesh"], "negative_is_zero": True},
+         "definition": f"large_hail_mesh@{d}", "color_slot": 3, "ramp": "sequential"},
+        {"key": "rotation", "label": f"Rotation track, 60 min (MRMS, {tag})", "short": "Rotation",
          "dataset": weather, "opts": {"var": "RotationTrackML60min_00.50", "negative_is_zero": True},
-         "definition": "rotation_track@v1", "color_slot": 5, "ramp": "sequential"},
-        {"key": "flash_ari", "label": "Rainfall recurrence interval (FLASH ARI max)", "short": "Rain ARI",
+         "definition": f"rotation_track@{d}", "color_slot": 5, "ramp": "sequential"},
+        {"key": "flash_ari", "label": f"Rainfall recurrence interval (FLASH ARI max, {tag})", "short": "Rain ARI",
          "dataset": weather, "opts": {"var": "FLASH_QPE_ARIMAX_00.00", "negative_is_zero": True},
-         "definition": "extreme_rain_ari@v1", "color_slot": 6, "ramp": "sequential"},
+         "definition": f"extreme_rain_ari@{d}", "color_slot": 6, "ramp": "sequential"},
         {"key": "frp", "label": "Active fire (fire radiative power)", "short": "Fire (FRP)",
          "dataset": fires, "opts": {"var": "frp"},
          "definition": "active_fire_frp@v1", "color_slot": 4, "ramp": "sequential"},
@@ -61,8 +84,8 @@ EVENTS = {
              "dataset": "fire_events", "opts": {},
              "definition": "wildfire_event_area@v1", "color_slot": 4, "ramp": "sequential"},
             EAGLEI,
-            # Terrestrial weather v3 arrives with the LFT delivery; these appear once it is in the data cache
-            *[v for v in terrestrial_vars("weather_2024_jun", None) if v["key"] != "frp"],
+            # Terrestrial weather v2.1 (cell max for MRMS and gust), delivered 2026-12-02
+            *[v for v in terrestrial_vars("weather_2024_jun", None, product="v2.1") if v["key"] != "frp"],
         ],
     },
     "marapr_2023": {

@@ -1,17 +1,18 @@
 """Validation step 1 on real data: hazard episodes vs Eagle-I outage episodes, for each case below.
 
     cd Projects/NASA-disasters-grid-resilience
-    python data_processing/run_hazard_validation.py              # every case
-    python data_processing/run_hazard_validation.py gannon_2024  # one case
+    python data_processing/run_hazard_validation.py                          # every case, weather grid
+    python data_processing/run_hazard_validation.py gannon_2024              # one case
+    python data_processing/run_hazard_validation.py --grid conus_50km_v1     # on the v1 grid
 
-For every hazard definition in a case it writes outputs/validation/<case>/<definition>/:
+For every hazard definition in a case it writes outputs/validation/<grid>/<case>/<definition>/:
     sweep.csv               one row per threshold x merge-gap combination: hit and attribution rates, the
                             whole-day-shifted baseline (mean, 5-95 %), lift and empirical p-value
     join_sensitivity.csv    the base definition under other join windows (distance, lag)
     hazard_episodes.csv     base definition: every hazard episode, whether an outage followed, how soon, how big
     impact_episodes.csv     every outage episode and whether a hazard episode preceded it
     sweep_hit_rate.png, sweep_attribution.png
-and outputs/validation/<case>/summary.csv (all definitions' sweep rows together).
+and outputs/validation/<grid>/<case>/summary.csv (all definitions' sweep rows together).
 
 Descriptive only (see src/mh_hazards/validation.py): impact data is one evaluation source, not a sufficient
 validation target, and these rates should not alone select a threshold.
@@ -36,7 +37,7 @@ from mh_hazards.loaders import load, region_mask, states_frame  # noqa: E402
 from mh_hazards.registry import load_registry  # noqa: E402
 from mh_hazards.validation import JoinSpec, Join, coverage_mask, evaluate, plot_sweep, validate_sweep  # noqa: E402
 
-GRID = "conus_50km_v1"
+GRID = "conus_50km_weather"  # the hazard explorer's default grid; --grid picks another
 IMPACT = {"dataset": "eaglei_2024", "opts": {"var": "customers_out"}, "definition": "power_outage_eaglei@v1"}
 JOIN = JoinSpec(radius_km=50, lead_h=1, lag_h=6, min_coverage=0.5)
 JOIN_SENSITIVITY = [JoinSpec(radius_km=r, lead_h=1, lag_h=l) for r in (0, 50, 100) for l in (3, 6, 12)]
@@ -50,6 +51,14 @@ CASES = {
              "thresholds": [100, 250, 500, 1000], "merge_gaps": ["0h", "3h"]},
             {"dataset": "fire_events", "opts": {}, "definition": "wildfire_event_area@v1",
              "thresholds": [1, 5, 20], "merge_gaps": ["0h"]},
+            {"dataset": "weather_2024_jun", "opts": {"var": "MESH_Max_60min_00.50"}, "definition": "large_hail_mesh@v2",
+             "thresholds": [19, 25.4, 38, 50.8], "merge_gaps": ["0h", "2h"]},
+            {"dataset": "weather_2024_jun", "opts": {"var": "i10fg"}, "definition": "damaging_gust@v2",
+             "thresholds": [20, 25, 30], "merge_gaps": ["0h", "2h"]},
+            {"dataset": "weather_2024_jun", "opts": {"var": "MultiSensor_QPE_01H_Pass2_00.00"}, "definition": "heavy_rain_1h@v2",
+             "thresholds": [25, 50, 75], "merge_gaps": ["0h", "2h"]},
+            {"dataset": "weather_2024_jun", "opts": {"var": "RotationTrackML60min_00.50"}, "definition": "rotation_track@v2",
+             "thresholds": [10, 20, 30], "merge_gaps": ["0h", "2h"]},
         ],
     },
     "gannon_2024": {
@@ -66,11 +75,11 @@ CASES = {
 }
 
 
-def run_case(name, case, catalog, registry, grid, conus):
+def run_case(name, case, catalog, registry, grid, conus, grid_key):
     hours = pd.date_range(case["start"], case["end"], freq="h")
-    out = PROJECT / "outputs" / "validation" / name
+    out = PROJECT / "outputs" / "validation" / grid_key / name
     out.mkdir(parents=True, exist_ok=True)
-    print(f"\n== {name}: {hours[0]} → {hours[-1]} ({len(hours)} h)")
+    print(f"\n== {name} on {grid_key}: {hours[0]} → {hours[-1]} ({len(hours)} h)")
 
     impact_def = registry.get(IMPACT["definition"], allow_draft=True)
     impact_values, note = load(catalog.dataset(IMPACT["dataset"]), hours, grid, **IMPACT["opts"])
@@ -115,7 +124,7 @@ def run_case(name, case, catalog, registry, grid, conus):
 
         base = sweep[(sweep["hazard_threshold_value"] == hdef.threshold.get("value")) & (sweep["hazard_merge_gap_h"] == hdef.merge_gap_h)]
         b = base.iloc[0] if len(base) else sweep.iloc[0]
-        print(f"   {hdef.ref:26s} {len(sweep)} combos in {time.time() - t0:.1f}s | at v1: {int(b['n_evaluable'])}/{int(b['n_hazard_episodes'])} evaluable, "
+        print(f"   {hdef.ref:26s} {len(sweep)} combos in {time.time() - t0:.1f}s | at {hdef.ref.split("@")[1]}: {int(b['n_evaluable'])}/{int(b['n_hazard_episodes'])} evaluable, "
               f"hit {b['hazard_hit_rate']:.2f} vs baseline {b['hazard_hit_rate_baseline_mean']:.2f} "
               f"[{b['hazard_hit_rate_baseline_p05']:.2f}-{b['hazard_hit_rate_baseline_p95']:.2f}], "
               f"lift {b['hazard_hit_rate_lift']:.2f}, p {b['hazard_hit_rate_p_value']:.2f} ({int(b['n_baseline_shifts'])} shifts)")
@@ -124,7 +133,13 @@ def run_case(name, case, catalog, registry, grid, conus):
 
 
 if __name__ == "__main__":
-    targets = sys.argv[1:] or list(CASES)
+    args = sys.argv[1:]
+    grid_key = GRID
+    if "--grid" in args:
+        i = args.index("--grid")
+        grid_key = args[i + 1]
+        del args[i:i + 2]
+    targets = args or list(CASES)
     unknown = [t for t in targets if t not in CASES]
     if unknown:
         sys.exit(f"unknown case(s) {unknown}; choose from {list(CASES)}")
@@ -132,7 +147,7 @@ if __name__ == "__main__":
     errors, _ = registry.check()
     if errors:
         sys.exit("hazard definition registry has errors:\n  " + "\n  ".join(errors))
-    grid = catalog.grid(GRID)
+    grid = catalog.grid(grid_key)
     conus = region_mask("CONUS", grid, states_frame(catalog))
     for t in targets:
-        run_case(t, CASES[t], catalog, registry, grid, conus)
+        run_case(t, CASES[t], catalog, registry, grid, conus, grid_key)

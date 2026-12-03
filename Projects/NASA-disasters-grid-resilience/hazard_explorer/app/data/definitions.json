@@ -53,6 +53,33 @@
   "region": "CONUS",
   "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max."
  },
+ "damaging_gust@v2": {
+  "id": "damaging_gust",
+  "version": 2,
+  "ref": "damaging_gust@v2",
+  "hash": "08ca37dd4f74",
+  "status": "draft",
+  "label": "Damaging wind gust",
+  "family": "terrestrial",
+  "variable": {
+   "name": "i10fg",
+   "units": "m/s",
+   "product": "RTMA 10 m gust, cell max (v2.1)"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 25
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team."
+ },
  "extreme_heat@v1": {
   "id": "extreme_heat",
   "version": 1,
@@ -106,6 +133,33 @@
   "bridge_missing": false,
   "region": "CONUS",
   "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+ },
+ "extreme_rain_ari@v2": {
+  "id": "extreme_rain_ari",
+  "version": 2,
+  "ref": "extreme_rain_ari@v2",
+  "hash": "15558ee69d59",
+  "status": "draft",
+  "label": "Extreme rainfall (recurrence interval)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "FLASH_QPE_ARIMAX_00.00",
+   "units": "years",
+   "product": "MRMS FLASH max ARI, cell max (v2.1)"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 10
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. ARI is capped at 200 years in the product. Missing on 2024-06-26 in the June delivery."
  },
  "geoelectric_noaa@v1": {
   "id": "geoelectric_noaa",
@@ -188,6 +242,33 @@
   "region": "CONUS",
   "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. Tuned on cell-mean grids; the v2.1+ products use the cell max."
  },
+ "heavy_rain_1h@v2": {
+  "id": "heavy_rain_1h",
+  "version": 2,
+  "ref": "heavy_rain_1h@v2",
+  "hash": "957e1ef0832c",
+  "status": "draft",
+  "label": "Heavy 1-h rainfall",
+  "family": "terrestrial",
+  "variable": {
+   "name": "MultiSensor_QPE_01H_Pass2_00.00",
+   "units": "mm",
+   "product": "MRMS gauge-corrected 1-h QPE, cell max (v2.1)"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 25
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. Frequent on cell maxima: a single 1 km pixel can pass it, so a time window or minimum duration may be needed."
+ },
  "large_hail_mesh@v1": {
   "id": "large_hail_mesh",
   "version": 1,
@@ -214,6 +295,33 @@
   "bridge_missing": false,
   "region": "CONUS",
   "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. PLACEHOLDER: cell-mean MESH never reaches point-scale hail sizes. Replace with a physical size (e.g. 25.4 mm) on the cell-max products."
+ },
+ "large_hail_mesh@v2": {
+  "id": "large_hail_mesh",
+  "version": 2,
+  "ref": "large_hail_mesh@v2",
+  "hash": "6137e8149830",
+  "status": "draft",
+  "label": "Large hail (MRMS MESH)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "MESH_Max_60min_00.50",
+   "units": "mm",
+   "product": "MRMS MESH, 60-min max track, cell max (v2.1)"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 25.4
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. The v2.1 product renamed the variable from MESH_00.50 to MESH_Max_60min_00.50."
  },
  "large_hail_radar@v1": {
   "id": "large_hail_radar",
@@ -295,6 +403,33 @@
   "bridge_missing": false,
   "region": "CONUS",
   "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline. PLACEHOLDER for the same reason as large_hail_mesh."
+ },
+ "rotation_track@v2": {
+  "id": "rotation_track",
+  "version": 2,
+  "ref": "rotation_track@v2",
+  "hash": "ce8a976526c7",
+  "status": "draft",
+  "label": "Rotation track (MRMS, 60 min)",
+  "family": "terrestrial",
+  "variable": {
+   "name": "RotationTrackML60min_00.50",
+   "units": "0.001 s-1",
+   "product": "MRMS RotationTrackML60min, cell max (v2.1)"
+  },
+  "cell_aggregation": "max",
+  "threshold": {
+   "type": "absolute",
+   "op": ">=",
+   "value": 20
+  },
+  "time_window_h": 1.0,
+  "time_stat": "max",
+  "merge_gap_h": 0.0,
+  "min_duration_h": 1.0,
+  "bridge_missing": false,
+  "region": "CONUS",
+  "notes": "For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean grids (see v1). Draft: thresholds still to be reviewed with the team. Needs a physical criterion from the literature or SPC rotation-track practice before it leaves draft."
  },
  "tornado_signature@v1": {
   "id": "tornado_signature",

@@ -5,11 +5,12 @@
  "n_hours": 192,
  "step_hours": 1,
  "grid": {
-  "name": "analysis_grid_CONUS_50km_v1",
-  "nx": 107,
-  "ny": 67,
-  "x0_km": -3112.6430137854004,
-  "y0_km": 47.38194557765442,
+  "name": "analysis_grid_CONUS_50km",
+  "key": "conus_50km_weather",
+  "nx": 104,
+  "ny": 55,
+  "x0_km": -2917.5417732214532,
+  "y0_km": 666.7602816442393,
   "dx_km": 50.0,
   "dy_km": 50.0,
   "crs": "EPSG:5070"
@@ -29,6 +30,7 @@
    "region_file": null,
    "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 8 daily files, 192/192 hours with data",
    "dataset": "geoe_noaa_2024_may",
+   "cell_statistic": "nearest_site",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -60,15 +62,15 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.4977,
+    "valid_frac": 0.6161,
     "min": 0.12997302412986755,
-    "p01": 0.7648260176181794,
-    "p50": 10.403571128845215,
-    "p99": 648.3064361572265,
-    "p999": 1379.4124755859375,
-    "max": 4755.33251953125,
+    "p01": 0.765307011604309,
+    "p50": 10.543370246887207,
+    "p99": 654.8716491699224,
+    "p999": 1378.0390625,
+    "max": 3945.646240234375,
     "pos_frac": 1.0,
-    "pos_p99": 648.3064575195312
+    "pos_p99": 654.8716430664062
    }
   },
   {
@@ -85,6 +87,7 @@
    "region_file": null,
    "source": "47,711 SWDI records (nx3hail_20240508_20240515.csv), hourly max MAXSIZE per cell",
    "dataset": "swdi_2024_may_hail",
+   "cell_statistic": "max",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -123,7 +126,7 @@
     "p99": 0.0,
     "p999": 1.5,
     "max": 4.0,
-    "pos_frac": 0.003,
+    "pos_frac": 0.0034,
     "pos_p99": 4.0
    }
   },
@@ -141,6 +144,7 @@
    "region_file": null,
    "source": "4,094 SWDI records (nx3tvs_20240508_20240515.csv), hourly count per cell",
    "dataset": "swdi_2024_may_tvs",
+   "cell_statistic": "count",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -178,9 +182,9 @@
     "p50": 0.0,
     "p99": 0.0,
     "p999": 0.0,
-    "max": 108.0,
-    "pos_frac": 0.0006,
-    "pos_p99": 43.0
+    "max": 91.0,
+    "pos_frac": 0.0008,
+    "pos_p99": 46.95000076293945
    }
   },
   {
@@ -195,8 +199,9 @@
    "ramp": "sequential",
    "file": "outage.f32.gz",
    "region_file": null,
-   "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback); hourly max of 15-min values",
+   "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback, re-aggregated by area overlap from the 107x67 grid; 1.9% of customer-hours fall outside this grid and are dropped); hourly max of 15-min values",
    "dataset": "eaglei_2024",
+   "cell_statistic": "sum",
    "estimate": true,
    "caveat": "Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities; the team's pipeline splits each county's count across the cells it overlaps in proportion to area, assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md). Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power; blank cells have no reporting county.",
    "definition": {
@@ -230,40 +235,40 @@
     "power_outage_eaglei@v1 is a draft: it can still change without a new version."
    ],
    "stats": {
-    "valid_frac": 0.4698,
+    "valid_frac": 0.608,
     "min": 0.0,
     "p01": 0.0,
-    "p50": 0.19866372644901276,
-    "p99": 835.9585083007811,
-    "p999": 6895.967724609453,
-    "max": 65018.17578125,
-    "pos_frac": 0.6035,
-    "pos_p99": 1421.2337646484375
+    "p50": 0.4448201656341553,
+    "p99": 852.9613342285156,
+    "p999": 6153.667187500194,
+    "max": 37311.26953125,
+    "pos_frac": 0.7351,
+    "pos_p99": 1170.466552734375
    }
   }
  ],
  "missing": [
   {
    "key": "precip_1h",
-   "label": "1-h gauge-corrected precipitation",
+   "label": "1-h gauge-corrected precipitation (cell mean)",
    "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "gust",
-   "label": "10-m wind gust",
+   "label": "10-m wind gust (cell mean)",
    "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "t2m",
-   "label": "2-m temperature",
+   "label": "2-m temperature (cell mean)",
    "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "flash_ari",
-   "label": "Rainfall recurrence interval (FLASH ARI max)",
+   "label": "Rainfall recurrence interval (FLASH ARI max, cell mean)",
    "dataset": "weather_2024_may",
    "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
@@ -274,5 +279,5 @@
    "reason": "FileNotFoundError: no fires_analysis_grid_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/fires_analysis_grid_2024event"
   }
  ],
- "built": "2026-12-02T06:29Z"
+ "built": "2026-12-03T04:21Z"
 }

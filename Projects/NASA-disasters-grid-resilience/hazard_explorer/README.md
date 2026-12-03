@@ -20,10 +20,11 @@ python -m http.server 8765 -d app       # then open http://localhost:8765
 To rebuild the data after changing `events.py`, a definition or an input, use any env with xarray, geopandas, scipy, pyproj and pyyaml (for example the project's `environment.yml`):
 
 ```bash
-python build_data.py                    # all events, or: python build_data.py june_2024
+python build_data.py                    # all events on both grids, or: python build_data.py june_2024
+python build_data.py --grid conus_50km_v1 june_2024   # one grid
 ```
 
-This takes about 10 seconds and writes `app/data/` (about 35 MB, gzipped).
+This takes about 30 seconds and writes `app/data/<grid>/<event>/` for each grid (about 115 MB in total, gzipped).
 
 ## How it fits together
 
@@ -87,14 +88,24 @@ Keyboard: ← / → step an hour; space plays or pauses.
 
 | Event | Variables | Notes |
 |---|---|---|
-| `june_2024`, the proving ground | geoelectric field (NOAA), fire-event polygons, Eagle-I outages | Terrestrial weather v3 (from the LFT delivery) appears once it is in the catalog's `weather_2024_jun` folder; just rebuild. June 16 and 27 are partial days for space weather. |
-| `marapr_2023` | McGranaghan Eh, precipitation, gust, temperature, MESH, rotation, rainfall ARI, FRP | Weather grids hold cell **means** and are regridded (nearest) from the original 104 × 55 grid |
+| `june_2024`, the proving ground | geoelectric field (NOAA), fire-event polygons, Eagle-I outages, and terrestrial weather v2.1: 1-h rain, gust, temperature, MESH hail, rotation, rainfall ARI | Weather is cell **max** for MRMS and gust, so those use the draft v2 definitions; temperature is a cell mean and keeps `extreme_heat@v1`. FLASH rainfall products are missing on June 26. June 16 and 27 are partial days for space weather. |
+| `marapr_2023` | McGranaghan Eh, precipitation, gust, temperature, MESH, rotation, rainfall ARI, FRP | Weather grids hold cell **means** (v1 definitions) |
 | `gannon_2024` | geoelectric field (NOAA), NEXRAD hail and tornado signatures, Eagle-I outages | May 2024 weather and FRP grids aren't on this machine |
 
 ## Data and caveats
 
-- **Grid:** the team's v1 grid, `data/analysis_grid_CONUS_50km_v1.nc`: 50 km cells in EPSG:5070, 107 × 67, extending to 19° N. Products on the original grid are regridded to the nearest v1 cell.
-- **Cell mean vs cell max:** the 2023 MRMS/RTMA grids hold the **mean** over each cell, so point-scale thresholds don't transfer (cell-mean MESH peaks at about 3.8 mm). The v1 hail and rotation definitions are placeholders, and their cards say so. From DATA_DICTIONARY v2.1 on, MRMS variables are cell **maxima**, so new definition versions with physical thresholds (e.g. 25.4 mm hail) belong with that data.
+- **Two grids, switchable** with the *Grid* selector in the header (remembered, and in the URL as `#grid=`). Every event is built on both, because the team's products don't share one grid yet:
+
+  | | Weather grid (104 × 55, default) | v1 grid (107 × 67) |
+  |---|---|---|
+  | File | `data/analysis_grid_CONUS_50km.nc` (the June delivery's `…_v2_terrestrial_weather.nc` is byte-identical) | `data/analysis_grid_CONUS_50km_v1.nc` |
+  | Weather | exact | moved to the nearest v1 cell (the grids are offset by 4.9 km × 19.4 km, so up to about 20 km); no data south of about 28° N |
+  | Eagle-I | re-aggregated by area overlap (counts split, never duplicated) | native |
+  | South Florida and the tip of Texas | outside the grid: outages there dropped (2.4 % of June's customer-hours) | outages, space weather and fire shown; weather blank |
+
+  Each event's *Data notes* say which grid it is on and what that means, and weather cards on the v1 grid carry a warning. The real fix is weather produced on the v1 grid (asked of the team). Validation results agree on both grids.
+- **Cell mean vs cell max:** the 2023 MRMS/RTMA grids hold the **mean** over each cell, so point-scale thresholds don't transfer (cell-mean MESH peaks at about 3.8 mm). The v1 hail and rotation definitions are placeholders, and their cards say so. From v2.1 on (June 2024), MRMS variables and gust are cell **maxima**: the files record each variable's `cell_statistic`, and June uses the **draft v2 definitions** (hail ≥ 25.4 mm on `MESH_Max_60min_00.50`, gust ≥ 25 m/s, 1-h rain ≥ 25 mm, rotation ≥ 0.02 s⁻¹, ARI ≥ 10 years).
+- **Heat in June:** temperature ≥ 35 °C (cell mean, `extreme_heat@v1`) covers much of the South and Southwest for days, so it dominates the *any two hazards* episodes. Consider a higher threshold, a duration rule, or the new `heat_index_max` variable.
 - **Fire events:** each polygon is the event's final perimeter, applied to every hour from its start date to its end date, so early hours overstate the burning area.
 - **Eagle-I:** customers out, mapped from counties onto the grid by area. NaN outside reported counties. Zero means no reported outages, not verified power. The cell-level definition `power_outage_eaglei@v1` is a draft for display. The team's production impact-episode definition is county-level (`county_p99`, `notebooks/decisions.md`).
 - **Space weather:** each cell takes the nearest site within 75 km; farther cells have no data and are drawn in grey.
@@ -111,6 +122,6 @@ Keyboard: ← / → step an hour; space plays or pauses.
 | Path | What it is |
 |---|---|
 | `events.py` | Events, and the dataset + definition version for each variable |
-| `build_data.py` | Loads each variable onto the grid (via `src/mh_hazards`) and writes `app/data/<event>/` |
+| `build_data.py` | Loads each variable onto each grid (via `src/mh_hazards`) and writes `app/data/<grid>/<event>/` |
 | `app/index.html`, `app/app.js`, `app/style.css` | The app: plain HTML/JS, no build step |
 | `app/data/` | Built by `build_data.py` and committed so the app runs without rebuilding: `manifest.json` (with each variable's definition), `<variable>.f32.gz`, masks, cell corners, `states.json`, `events.json`, `definitions.json` |

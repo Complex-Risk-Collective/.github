@@ -1,11 +1,12 @@
 {
- "event_id": "june_2024",
- "title": "June 2024 proving ground",
- "start": "2024-06-01T00:00:00Z",
- "n_hours": 720,
+ "event_id": "gannon_2024",
+ "title": "Gannon geomagnetic storm, May 2024",
+ "start": "2024-05-08T00:00:00Z",
+ "n_hours": 192,
  "step_hours": 1,
  "grid": {
   "name": "analysis_grid_CONUS_50km_v1",
+  "key": "conus_50km_v1",
   "nx": 107,
   "ny": 67,
   "x0_km": -3112.6430137854004,
@@ -27,8 +28,9 @@
    "ramp": "sequential",
    "file": "space_weather.f32.gz",
    "region_file": null,
-   "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 30 daily files, 692/720 hours with data",
-   "dataset": "geoe_noaa_2024_jun",
+   "source": "|E| = hypot(Ex, Ey), hourly max of 1-min values, 8 daily files, 192/192 hours with data",
+   "dataset": "geoe_noaa_2024_may",
+   "cell_statistic": "nearest_site",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -60,47 +62,48 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.4783,
-    "min": 0.04211894050240517,
-    "p01": 0.5749360918998718,
-    "p50": 5.302692413330078,
-    "p99": 90.52763328552328,
-    "p999": 254.5591278076172,
-    "max": 1912.3109130859375,
+    "valid_frac": 0.4977,
+    "min": 0.12997302412986755,
+    "p01": 0.7648260176181794,
+    "p50": 10.403571128845215,
+    "p99": 648.3064361572265,
+    "p999": 1379.4124755859375,
+    "max": 4755.33251953125,
     "pos_frac": 1.0,
-    "pos_p99": 90.52763366699219
+    "pos_p99": 648.3064575195312
    }
   },
   {
-   "key": "fire",
-   "label": "Active fire events (identified polygons)",
-   "short": "Fire",
-   "units": "km2",
-   "family": "wildfire",
+   "key": "hail_swdi",
+   "label": "Radar hail size (NEXRAD level 3)",
+   "short": "Hail (radar)",
+   "units": "in",
+   "family": "terrestrial",
    "direction": ">=",
    "threshold": 1.0,
-   "color_slot": 4,
+   "color_slot": 3,
    "ramp": "sequential",
-   "file": "fire.f32.gz",
+   "file": "hail_swdi.f32.gz",
    "region_file": null,
-   "source": "14 fire-event polygons active in the window (fire_events.gpkg); km2 of the cell inside the event's final perimeter, on every hour from start_date to end_date",
-   "dataset": "fire_events",
+   "source": "47,711 SWDI records (nx3hail_20240508_20240515.csv), hourly max MAXSIZE per cell",
+   "dataset": "swdi_2024_may_hail",
+   "cell_statistic": "max",
    "estimate": false,
    "caveat": "",
    "definition": {
-    "id": "wildfire_event_area",
+    "id": "large_hail_radar",
     "version": 1,
-    "ref": "wildfire_event_area@v1",
-    "hash": "c79baf800d98",
+    "ref": "large_hail_radar@v1",
+    "hash": "e31f37a582fd",
     "status": "provisional",
-    "label": "Active fire event (identified polygons)",
-    "family": "wildfire",
+    "label": "Large hail (NEXRAD level 3)",
+    "family": "terrestrial",
     "variable": {
-     "name": "burned_area",
-     "units": "km2",
-     "product": "fire_events.gpkg: km2 of the cell inside an active event's final perimeter"
+     "name": "MAXSIZE",
+     "units": "in",
+     "product": "NCEI SWDI nx3hail, max per cell-hour"
     },
-    "cell_aggregation": "area",
+    "cell_aggregation": "max",
     "threshold": {
      "type": "absolute",
      "op": ">=",
@@ -112,7 +115,64 @@
     "min_duration_h": 1.0,
     "bridge_missing": false,
     "region": "CONUS",
-    "notes": "The polygon is the event's final perimeter, applied on every hour from start_date to end_date, so early hours overstate the burning area."
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
+   },
+   "warnings": [],
+   "stats": {
+    "valid_frac": 1.0,
+    "min": 0.0,
+    "p01": 0.0,
+    "p50": 0.0,
+    "p99": 0.0,
+    "p999": 1.5,
+    "max": 4.0,
+    "pos_frac": 0.003,
+    "pos_p99": 4.0
+   }
+  },
+  {
+   "key": "tvs",
+   "label": "Tornado vortex signatures (NEXRAD level 3)",
+   "short": "Tornado sig.",
+   "units": "count",
+   "family": "terrestrial",
+   "direction": ">=",
+   "threshold": 1,
+   "color_slot": 5,
+   "ramp": "sequential",
+   "file": "tvs.f32.gz",
+   "region_file": null,
+   "source": "4,094 SWDI records (nx3tvs_20240508_20240515.csv), hourly count per cell",
+   "dataset": "swdi_2024_may_tvs",
+   "cell_statistic": "count",
+   "estimate": false,
+   "caveat": "",
+   "definition": {
+    "id": "tornado_signature",
+    "version": 1,
+    "ref": "tornado_signature@v1",
+    "hash": "9c02680dc363",
+    "status": "provisional",
+    "label": "Tornado vortex signature (NEXRAD level 3)",
+    "family": "terrestrial",
+    "variable": {
+     "name": "TVS count",
+     "units": "count",
+     "product": "NCEI SWDI nx3tvs, detections per cell-hour"
+    },
+    "cell_aggregation": "count",
+    "threshold": {
+     "type": "absolute",
+     "op": ">=",
+     "value": 1
+    },
+    "time_window_h": 1.0,
+    "time_stat": "max",
+    "merge_gap_h": 0.0,
+    "min_duration_h": 1.0,
+    "bridge_missing": false,
+    "region": "CONUS",
+    "notes": "v1 records the hazard explorer's original default (no merging, 1 h minimum) so later versions have a baseline."
    },
    "warnings": [],
    "stats": {
@@ -122,9 +182,9 @@
     "p50": 0.0,
     "p99": 0.0,
     "p999": 0.0,
-    "max": 70.8279800415039,
-    "pos_frac": 0.0005,
-    "pos_p99": 70.8279800415039
+    "max": 108.0,
+    "pos_frac": 0.0006,
+    "pos_p99": 43.0
    }
   },
   {
@@ -141,6 +201,7 @@
    "region_file": null,
    "source": "Eagle-I county reports of customers out, split across cells by overlap area (area_weighted_polygon_intersection_no_nearest_fallback); hourly max of 15-min values",
    "dataset": "eaglei_2024",
+   "cell_statistic": "sum",
    "estimate": true,
    "caveat": "Estimated per cell. Eagle-I reports customers out per county every 15 minutes, from utilities; the team's pipeline splits each county's count across the cells it overlaps in proportion to area, assuming customers are spread evenly within the county (data_processing/eaglei_new_grid_reprocessing.md). Customers are utility accounts (meters), not people. Zero means no reported outage, not confirmed power; blank cells have no reporting county.",
    "definition": {
@@ -177,52 +238,46 @@
     "valid_frac": 0.4698,
     "min": 0.0,
     "p01": 0.0,
-    "p50": 0.27411726117134094,
-    "p99": 692.5484716796936,
-    "p999": 4279.94089062545,
-    "max": 79681.6953125,
-    "pos_frac": 0.6234,
-    "pos_p99": 1033.71533203125
+    "p50": 0.19866372644901276,
+    "p99": 835.9585083007811,
+    "p999": 6895.967724609453,
+    "max": 65018.17578125,
+    "pos_frac": 0.6035,
+    "pos_p99": 1421.2337646484375
    }
   }
  ],
  "missing": [
   {
    "key": "precip_1h",
-   "label": "1-h gauge-corrected precipitation",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
+   "label": "1-h gauge-corrected precipitation (cell mean)",
+   "dataset": "weather_2024_may",
+   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "gust",
-   "label": "10-m wind gust",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
+   "label": "10-m wind gust (cell mean)",
+   "dataset": "weather_2024_may",
+   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "t2m",
-   "label": "2-m temperature",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
-  },
-  {
-   "key": "hail",
-   "label": "Estimated hail size (MRMS MESH)",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
-  },
-  {
-   "key": "rotation",
-   "label": "Rotation track, 60 min (MRMS)",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
+   "label": "2-m temperature (cell mean)",
+   "dataset": "weather_2024_may",
+   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
   },
   {
    "key": "flash_ari",
-   "label": "Rainfall recurrence interval (FLASH ARI max)",
-   "dataset": "weather_2024_jun",
-   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024jun_v3"
+   "label": "Rainfall recurrence interval (FLASH ARI max, cell mean)",
+   "dataset": "weather_2024_may",
+   "reason": "FileNotFoundError: no weather_CONUS_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/weather_CONUS_2024event"
+  },
+  {
+   "key": "frp",
+   "label": "Active fire (fire radiative power)",
+   "dataset": "fires_2024_may",
+   "reason": "FileNotFoundError: no fires_analysis_grid_YYYYMMDD.nc files in ~/Downloads/mh_notebook_data/fires_analysis_grid_2024event"
   }
  ],
- "built": "2026-12-02T06:29Z"
+ "built": "2026-12-03T04:21Z"
 }

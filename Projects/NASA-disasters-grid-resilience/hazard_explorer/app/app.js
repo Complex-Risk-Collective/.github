@@ -158,20 +158,42 @@ async function fetchBin(url, Type) {
   return new Type(buf);
 }
 
+// Each grid's events live in data/<grid>/ (data/grids.json lists them); older builds put them directly in data/.
+const gridBase = () => (S.grid ? `${DATA}${S.grid}/` : DATA);
+
+async function loadEventList() {
+  S.events = await (await getData(gridBase() + 'events.json')).json();
+  const sel = $('#event-select'), keep = sel.value;
+  sel.replaceChildren(...S.events.map((e) => h('option', { value: e.event_id, text: `${e.title} (${e.n_variables} variables)` })));
+  if (S.events.some((e) => e.event_id === keep)) sel.value = keep;
+}
+
 async function init() {
+  // shareable state in the URL: #grid=conus_50km_v1&event=marapr_2023&t=141&view=fields&cell=2345&theme=light
+  const hash = new URLSearchParams(location.hash.slice(1));
   try {
-    S.events = await (await getData(DATA + 'events.json')).json();
     S.states = await (await getData(DATA + 'states.json')).json();
+    const gr = await getData(DATA + 'grids.json');
+    if (gr.ok) {
+      S.grids = await gr.json();
+      const known = (g) => S.grids.grids.some((x) => x.key === g);
+      S.grid = [hash.get('grid'), store.get('hx:grid'), S.grids.default].find((g) => g && known(g)) || S.grids.grids[0].key;
+    }
+    await loadEventList();
   } catch (e) {
     $('#loading').textContent = 'No data found. Run build_data.py first (see README.md).';
     return;
   }
+  const gsel = $('#grid-select');
+  if (S.grids) {
+    gsel.replaceChildren(...S.grids.grids.map((g) => h('option', { value: g.key, text: g.label, title: g.note })));
+    gsel.value = S.grid;
+    gsel.title = S.grids.grids.find((g) => g.key === S.grid).note;
+    gsel.addEventListener('change', () => switchGrid(gsel.value));
+  } else gsel.closest('label').hidden = true;
   const sel = $('#event-select');
-  for (const e of S.events) sel.append(h('option', { value: e.event_id, text: `${e.title} (${e.n_variables} variables)` }));
   const last = store.get('hx:event');
   if (last && S.events.some((e) => e.event_id === last)) sel.value = last;
-  // shareable state in the URL: #event=marapr_2023&t=141&view=fields&cell=2345&theme=light
-  const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get('theme')) document.documentElement.dataset.theme = hash.get('theme');
   if (S.events.some((e) => e.event_id === hash.get('event'))) sel.value = hash.get('event');
   sel.addEventListener('change', () => loadEvent(sel.value));
@@ -183,7 +205,7 @@ async function init() {
 }
 
 const writeHash = debounce(() => {
-  const p = new URLSearchParams({ event: S.man.event_id, t: S.t, view: S.view });
+  const p = new URLSearchParams({ ...(S.grid ? { grid: S.grid } : {}), event: S.man.event_id, t: S.t, view: S.view });
   if (S.pinned != null) p.set('cell', S.pinned);
   if (document.documentElement.dataset.theme) p.set('theme', document.documentElement.dataset.theme);
   history.replaceState(null, '', '#' + p);
@@ -211,8 +233,19 @@ async function loadEvent(id) {
   }
 }
 
+// Same event and hour on the other grid. Cell numbers differ between grids, so the pinned cell is cleared.
+async function switchGrid(key) {
+  const id = $('#event-select').value, t = S.t, view = S.view;
+  S.grid = key;
+  store.set('hx:grid', key);
+  $('#grid-select').title = S.grids.grids.find((g) => g.key === key).note;
+  await loadEventList();
+  if (!S.events.some((e) => e.event_id === id)) $('#event-select').value = S.events[0].event_id;
+  if (await loadEvent($('#event-select').value)) { S.pinned = null; setView(view); setT(t); }
+}
+
 async function loadEventData(id, loading) {
-  const base = `${DATA}${id}/`;
+  const base = `${gridBase()}${id}/`;
   const man = await (await getData(base + 'manifest.json')).json();
   if (man.variables.some((v) => !v.definition)) {
     throw new Error('This event was built by an older build_data.py (no hazard definitions). Rebuild it with: python build_data.py ' + id);
@@ -736,6 +769,7 @@ function buildDataNotes() {
   const box = $('#data-notes');
   box.replaceChildren(
     h('div', { class: 'muted', text: `${S.man.title}: ${S.T} hourly steps from ${timeLabel(0)}. Grid ${S.man.grid.name || '50 km'} (${S.NX}×${S.NY}, EPSG:5070). Built ${S.man.built}.` }),
+    ...(S.grids ? [h('div', { class: 'muted', text: S.grids.grids.find((g) => g.key === S.grid)?.note || '' })] : []),
     h('ul', { class: 'notes-missing' }, S.vars.map((v) => h('li', {}, h('b', { text: shortName(v) + ': ' }),
       document.createTextNode(`${v.definition.ref} (${v.definition.status}, hash ${v.definition.hash}). ${v.source}.${v.caveat ? ' ' + v.caveat : ''}`)))),
   );

@@ -5,11 +5,12 @@
  "n_hours": 336,
  "step_hours": 1,
  "grid": {
-  "name": "analysis_grid_CONUS_50km_v1",
-  "nx": 107,
-  "ny": 67,
-  "x0_km": -3112.6430137854004,
-  "y0_km": 47.38194557765442,
+  "name": "analysis_grid_CONUS_50km",
+  "key": "conus_50km_weather",
+  "nx": 104,
+  "ny": 55,
+  "x0_km": -2917.5417732214532,
+  "y0_km": 666.7602816442393,
   "dx_km": 50.0,
   "dy_km": 50.0,
   "crs": "EPSG:5070"
@@ -29,6 +30,7 @@
    "region_file": null,
    "source": "Eh hourly max per site (1616 sites), nearest site within 75 km",
    "dataset": "geoe_site_mcgranaghan",
+   "cell_statistic": "nearest_site",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -60,20 +62,20 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.4479,
+    "valid_frac": 0.5482,
     "min": 0.003229530295357108,
-    "p01": 0.22227284610271453,
-    "p50": 3.3993918895721436,
-    "p99": 86.17415618896484,
-    "p999": 248.46292633061108,
+    "p01": 0.23083072304725646,
+    "p50": 3.5121991634368896,
+    "p99": 87.77288391113217,
+    "p999": 255.167724609375,
     "max": 1601.0169677734375,
     "pos_frac": 1.0,
-    "pos_p99": 86.17415618896484
+    "pos_p99": 87.77288055419922
    }
   },
   {
    "key": "precip_1h",
-   "label": "1-h gauge-corrected precipitation",
+   "label": "1-h gauge-corrected precipitation (cell mean)",
    "short": "Precip",
    "units": "mm",
    "family": "terrestrial",
@@ -83,8 +85,9 @@
    "ramp": "sequential",
    "file": "precip_1h.f32.gz",
    "region_file": null,
-   "source": "MultiSensor_QPE_01H_Pass2_00.00 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "MultiSensor_QPE_01H_Pass2_00.00 from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -116,20 +119,20 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.7758,
+    "valid_frac": 1.0,
     "min": 0.0,
     "p01": 0.0,
     "p50": 0.0,
-    "p99": 1.8583980095386492,
-    "p999": 6.462148883819648,
+    "p99": 1.8492832064628653,
+    "p999": 6.439756923675645,
     "max": 36.41075897216797,
-    "pos_frac": 0.1144,
-    "pos_p99": 6.153346061706543
+    "pos_frac": 0.1134,
+    "pos_p99": 6.149563312530518
    }
   },
   {
    "key": "gust",
-   "label": "10-m wind gust",
+   "label": "10-m wind gust (cell mean)",
    "short": "Gust",
    "units": "m/s",
    "family": "terrestrial",
@@ -139,8 +142,9 @@
    "ramp": "sequential",
    "file": "gust.f32.gz",
    "region_file": null,
-   "source": "i10fg from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "i10fg from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -172,20 +176,20 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.7758,
-    "min": 0.033657290041446686,
-    "p01": 1.5019391012191772,
-    "p50": 7.0461742877960205,
-    "p99": 19.405497913360595,
-    "p999": 24.109817495346224,
+    "valid_frac": 1.0,
+    "min": 0.02373417653143406,
+    "p01": 1.5043450975418091,
+    "p50": 7.056519508361816,
+    "p99": 19.395439472198504,
+    "p999": 24.13580578613346,
     "max": 34.24416732788086,
     "pos_frac": 1.0,
-    "pos_p99": 19.405498504638672
+    "pos_p99": 19.39543914794922
    }
   },
   {
    "key": "t2m",
-   "label": "2-m temperature",
+   "label": "2-m temperature (cell mean)",
    "short": "Temp",
    "units": "°C",
    "family": "terrestrial",
@@ -195,8 +199,9 @@
    "ramp": "diverging",
    "file": "t2m.f32.gz",
    "region_file": null,
-   "source": "t2m from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "t2m from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -228,20 +233,20 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.7758,
+    "valid_frac": 1.0,
     "min": -30.77105712890625,
-    "p01": -17.47329345703125,
-    "p50": 6.8072967529296875,
-    "p99": 26.91020782470703,
-    "p999": 30.640738891601757,
-    "max": 35.49267578125,
-    "pos_frac": 0.7008,
-    "pos_p99": 27.729171752929688
+    "p01": -17.37543670654297,
+    "p50": 7.0764923095703125,
+    "p99": 27.034107055664066,
+    "p999": 30.858965057373098,
+    "max": 37.423553466796875,
+    "pos_frac": 0.7075,
+    "pos_p99": 27.84248161315918
    }
   },
   {
    "key": "hail",
-   "label": "Estimated hail size (MRMS MESH)",
+   "label": "Estimated hail size (MRMS MESH, cell mean)",
    "short": "Hail (MESH)",
    "units": "mm",
    "family": "terrestrial",
@@ -251,8 +256,9 @@
    "ramp": "sequential",
    "file": "hail.f32.gz",
    "region_file": null,
-   "source": "MESH_00.50 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "MESH_00.50 from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -286,7 +292,7 @@
     "large_hail_mesh@v1 uses a placeholder threshold (see its notes)."
    ],
    "stats": {
-    "valid_frac": 0.7758,
+    "valid_frac": 1.0,
     "min": 0.0,
     "p01": 0.0,
     "p50": 0.0,
@@ -294,12 +300,12 @@
     "p999": 0.0,
     "max": 3.7993738651275635,
     "pos_frac": 0.0001,
-    "pos_p99": 2.7777981758117676
+    "pos_p99": 2.7632391452789307
    }
   },
   {
    "key": "rotation",
-   "label": "Rotation track, 60 min (MRMS)",
+   "label": "Rotation track, 60 min (MRMS, cell mean)",
    "short": "Rotation",
    "units": "0.001 s-1",
    "family": "terrestrial",
@@ -309,8 +315,9 @@
    "ramp": "sequential",
    "file": "rotation.f32.gz",
    "region_file": null,
-   "source": "RotationTrackML60min_00.50 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "RotationTrackML60min_00.50 from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -344,20 +351,20 @@
     "rotation_track@v1 uses a placeholder threshold (see its notes)."
    ],
    "stats": {
-    "valid_frac": 0.7758,
+    "valid_frac": 1.0,
     "min": 0.0,
     "p01": 0.0,
     "p50": 0.0,
-    "p99": 0.9901893675327291,
-    "p999": 2.171033206939711,
+    "p99": 0.9804229551553755,
+    "p999": 2.1596445124149923,
     "max": 13.11904525756836,
-    "pos_frac": 0.1173,
-    "pos_p99": 2.084141254425049
+    "pos_frac": 0.1165,
+    "pos_p99": 2.0769996643066406
    }
   },
   {
    "key": "flash_ari",
-   "label": "Rainfall recurrence interval (FLASH ARI max)",
+   "label": "Rainfall recurrence interval (FLASH ARI max, cell mean)",
    "short": "Rain ARI",
    "units": "years",
    "family": "terrestrial",
@@ -367,8 +374,9 @@
    "ramp": "sequential",
    "file": "flash_ari.f32.gz",
    "region_file": null,
-   "source": "FLASH_QPE_ARIMAX_00.00 from weather_CONUS (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "FLASH_QPE_ARIMAX_00.00 from weather_CONUS v1 (14/14 daily files; cell mean)",
    "dataset": "weather_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -400,15 +408,15 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.5775,
+    "valid_frac": 0.7283,
     "min": 0.0,
     "p01": 0.0,
     "p50": 0.0,
     "p99": 0.0,
-    "p999": 0.057712224379182234,
+    "p999": 0.05822192449123707,
     "max": 19.54438018798828,
     "pos_frac": 0.0047,
-    "pos_p99": 1.6382427215576172
+    "pos_p99": 1.6329028606414795
    }
   },
   {
@@ -423,8 +431,9 @@
    "ramp": "sequential",
    "file": "frp.f32.gz",
    "region_file": null,
-   "source": "frp from fires_analysis_grid (14/14 daily files, regridded (nearest) from a 104x55 grid; cell mean)",
+   "source": "frp from fires_analysis_grid (14/14 daily files; cell mean)",
    "dataset": "fires_2023_marapr",
+   "cell_statistic": "mean",
    "estimate": false,
    "caveat": "",
    "definition": {
@@ -456,18 +465,18 @@
    },
    "warnings": [],
    "stats": {
-    "valid_frac": 0.5161,
+    "valid_frac": 0.6582,
     "min": 0.0,
     "p01": 0.0,
     "p50": 1.309999942779541,
-    "p99": 271.2300109863281,
+    "p99": 270.25,
     "p999": 1166.969970703125,
     "max": 10654.7998046875,
-    "pos_frac": 0.5957,
-    "pos_p99": 394.7300109863281
+    "pos_frac": 0.5969,
+    "pos_p99": 391.75
    }
   }
  ],
  "missing": [],
- "built": "2026-12-02T06:29Z"
+ "built": "2026-12-03T04:21Z"
 }
