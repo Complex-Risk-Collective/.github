@@ -50,6 +50,10 @@ PYTHONPATH=src python -m mh_hazards.registry import drafts.yaml
 
 Every v1 records the hazard explorer's original defaults: the same thresholds, no merging, and a 1 h minimum. That gives later versions a baseline. Several v1 thresholds are placeholders, and their `notes` say so. The most important caveat: the v1 terrestrial thresholds were applied to cell-**mean** grids, while the v2.1+ weather products use the cell **max**.
 
+## The v2 drafts (cell-max weather)
+
+`large_hail_mesh`, `damaging_gust`, `heavy_rain_1h`, `rotation_track` and `extreme_rain_ari` have draft v2 versions for the v2.1 weather products, where MRMS variables and gust are cell maxima: hail ≥ 25.4 mm (on the renamed `MESH_Max_60min_00.50`), gust ≥ 25 m/s, 1-h rain ≥ 25 mm, rotation ≥ 20 × 0.001 s⁻¹, and ARI ≥ 10 years. Each one's `provenance.basis` says where its threshold comes from. The rotation threshold in particular still needs a physical justification. They stay drafts until the team reviews them; then promote and `lock` them. `extreme_heat` stays at v1, because 2 m temperature is still a cell mean.
+
 ## Using it from Python
 
 ```python

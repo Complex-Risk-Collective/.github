@@ -1,0 +1,31 @@
+id: damaging_gust
+version: 2
+status: draft
+label: Damaging wind gust
+family: terrestrial
+variable:
+  name: i10fg
+  units: m/s
+  product: RTMA 10 m gust, cell max (v2.1)
+cell_aggregation: max
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 25
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer (cell-max products)
+  supersedes: damaging_gust@v1
+  basis: V3 terrestrial hazards video (25 m/s), close to the NWS 50-kt severe-wind criterion (25.7 m/s);
+    7,456 cell-hours in June 2024
+notes: 'For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the
+  largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean
+  grids (see v1). Draft: thresholds still to be reviewed with the team.'

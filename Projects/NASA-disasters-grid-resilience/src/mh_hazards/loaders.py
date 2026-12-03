@@ -34,17 +34,36 @@ def _daily_dataset(entry, hours, grid):
     found = [f for f in files if f.exists()]
     if not found:
         raise FileNotFoundError(f"no {entry['prefix']}_YYYYMMDD.nc files in {base}")
-    ds = xr.concat([xr.open_dataset(f) for f in found], dim="time", data_vars="minimal", coords="minimal", compat="override")
+    days = [xr.open_dataset(f) for f in found]
+    # a product missing from one day's file (e.g. FLASH QPE on 2024-06-26) becomes NaN for that day
+    timed = set().union(*[{v for v in d.data_vars if "time" in d[v].dims} for d in days])
+    gaps = {}
+    for f, d in zip(found, days):
+        for v in sorted(timed - set(d.data_vars)):
+            like = next(x[v] for x in days if v in x)
+            d[v] = xr.full_like(like.isel(time=0, drop=True), np.nan, dtype="float32").expand_dims(time=d["time"]).assign_attrs(like.attrs)
+            gaps.setdefault(v, []).append(f.stem[-8:])
+    ds = xr.concat(days, dim="time", data_vars="minimal", coords="minimal", compat="override")
     ds = ds.assign_coords(time=pd.to_datetime(ds["time"].values).floor("h"))
     ds = ds.isel(time=~ds.get_index("time").duplicated())
     ds, regrid = _on_grid(ds, grid)
     ds = ds.reindex(time=hours)
-    _daily_cache[key] = (ds, f"{len(found)}/{len(files)} daily files{regrid}")
+    _daily_cache[key] = (ds, f"{len(found)}/{len(files)} daily files{regrid}", gaps)
     return _daily_cache[key]
 
 
+def variable_cell_statistic(entry, hours, grid, var=None, **_):
+    """How the data summarises a grid cell: the variable's own `cell_statistic` attribute when the files
+    carry one (v2.1+ weather products), else the catalog entry's."""
+    if entry["kind"] == "daily_grid" and var:
+        ds = _daily_dataset(entry, pd.DatetimeIndex(hours), grid)[0]
+        if var in ds and "cell_statistic" in ds[var].attrs:
+            return ds[var].attrs["cell_statistic"]
+    return entry.get("cell_statistic")
+
+
 def load_daily_grid(entry, hours, grid, var, offset=None, negative_is_zero=False, **_):
-    ds, note = _daily_dataset(entry, hours, grid)
+    ds, note, gaps = _daily_dataset(entry, hours, grid)
     if var not in ds:
         raise KeyError(f"{var} not in {entry['prefix']} files")
     a = ds[var].transpose("time", "y", "x").values.astype("float32")
@@ -53,7 +72,10 @@ def load_daily_grid(entry, hours, grid, var, offset=None, negative_is_zero=False
         a[a < 0] = 0       # MRMS uses -1 for "nothing detected"
     if offset:
         a += offset
-    return a, f"{var} from {entry['prefix']} ({note}; cell {entry.get('cell_statistic', '?')})"
+    stat = ds[var].attrs.get("cell_statistic", entry.get("cell_statistic", "?"))
+    version = ds.attrs.get("processing_version", entry.get("product_version"))
+    missing = f"; missing on {', '.join(gaps[var])} (NaN)" if var in gaps else ""
+    return a, f"{var} from {entry['prefix']}{' ' + version if version else ''} ({note}; cell {stat}{missing})"
 
 
 def _spread_points(values_tp, idx_grid):
@@ -120,17 +142,53 @@ def load_swdi_points(entry, hours, grid, stat, field=None, **_):
     return out, f"{len(df):,} SWDI records ({path.name}), hourly {label} per cell"
 
 
+def _overlap_weights(src, dst, step):
+    """(len(dst), len(src)) fraction of each source cell (1-D, centres `src`, width `step`) inside each target cell."""
+    s0, s1 = src - step / 2, src + step / 2
+    d0, d1 = dst - step / 2, dst + step / 2
+    ov = np.clip(np.minimum(d1[:, None], s1[None, :]) - np.maximum(d0[:, None], s0[None, :]), 0, None)
+    return ov / step
+
+
+def regrid_conservative(a, src_x, src_y, grid):
+    """Re-aggregate counts (time, y, x) from one regular EPSG:5070 grid onto another by area overlap.
+
+    Totals are kept: each source cell's value is split among target cells in proportion to overlap area
+    (i.e. assuming it is spread evenly over the cell). Missing source cells contribute nothing; a target cell
+    is NaN only when every source cell overlapping it is missing. Both grids must share the cell size.
+    """
+    step = float(src_x[1] - src_x[0])
+    if not (np.isclose(step, grid.dx) and np.isclose(float(src_y[1] - src_y[0]), grid.dy)):
+        raise ValueError("conservative regridding needs grids with the same cell size")
+    wx = _overlap_weights(np.asarray(src_x, float), grid.x, step)
+    wy = _overlap_weights(np.asarray(src_y, float), grid.y, step)
+    valid = np.isfinite(a)
+    spread = lambda v: wy @ (v @ wx.T)  # (t, ys, xs) -> (t, yt, xt), two matrix products  # noqa: E731
+    out = spread(np.where(valid, a, 0.0))
+    has = spread(valid.astype(float)) > 0
+    return np.where(has, out, np.nan).astype("float32")
+
+
 def load_eaglei_grid(entry, hours, grid, var="customers_out", **_):
-    """Eagle-I outages already mapped onto an analysis grid (15-min); hourly max of the 15-min values."""
+    """Eagle-I outages already mapped onto an analysis grid (15-min); hourly max of the 15-min values.
+
+    On another grid the counts are re-aggregated by area overlap (regrid_conservative), never by nearest cell,
+    so customers out are not moved or duplicated."""
     ds = xr.open_dataset(entry["path"])
     da = ds[var].sel(time=slice(hours[0], hours[-1] + pd.Timedelta("59min")))
     if not da.sizes["time"]:
         raise ValueError(f"{entry['path'].name} has no data between {hours[0]} and {hours[-1]}")
-    da = da.resample(time="1h").max()  # NaN where every 15-min value is NaN (outside the mapped counties)
-    sub, regrid = _on_grid(da.to_dataset(name=var), grid)
-    a = sub[var].reindex(time=hours).transpose("time", "y", "x").values.astype("float32")
-    return a, (f"Eagle-I county reports of {var.replace('_', ' ')}, split across cells by overlap area "
-               f"({ds.attrs.get('mapping_method', 'gridded')}{regrid}); hourly max of 15-min values")
+    da = da.resample(time="1h").max().reindex(time=hours)  # NaN where every 15-min value is NaN (outside the mapped counties)
+    a = da.transpose("time", "y", "x").values.astype("float64")
+    regrid = ""
+    if not grid.same_as(ds["x"].values, ds["y"].values):
+        before = np.nansum(a)
+        a = regrid_conservative(a, ds["x"].values, ds["y"].values, grid)
+        outside = 1 - np.nansum(a) / before if before else 0.0
+        regrid = (f", re-aggregated by area overlap from the {ds.sizes['x']}x{ds.sizes['y']} grid; "
+                  f"{outside:.1%} of customer-hours fall outside this grid and are dropped")
+    return a.astype("float32"), (f"Eagle-I county reports of {var.replace('_', ' ')}, split across cells by overlap area "
+                                 f"({ds.attrs.get('mapping_method', 'gridded')}{regrid}); hourly max of 15-min values")
 
 
 def load_fire_polygons(entry, hours, grid, **_):

@@ -1,0 +1,31 @@
+id: extreme_rain_ari
+version: 2
+status: draft
+label: Extreme rainfall (recurrence interval)
+family: terrestrial
+variable:
+  name: FLASH_QPE_ARIMAX_00.00
+  units: years
+  product: MRMS FLASH max ARI, cell max (v2.1)
+cell_aggregation: max
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 10
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer (cell-max products)
+  supersedes: extreme_rain_ari@v1
+  basis: 10-year recurrence interval, as v1; 18,022 cell-hours in June 2024
+notes: 'For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the
+  largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean
+  grids (see v1). Draft: thresholds still to be reviewed with the team. ARI is capped at 200 years in
+  the product. Missing on 2024-06-26 in the June delivery.'

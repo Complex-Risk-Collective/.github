@@ -9,9 +9,12 @@
 data_root: ~/Downloads/mh_notebook_data
 
 grids:
-  conus_50km_v0: data/analysis_grid_CONUS_50km.nc      # 104 x 55, the original grid
-  conus_50km_v1: data/analysis_grid_CONUS_50km_v1.nc   # 107 x 67, extends to 19 N; Eagle-I and newer products use it
-default_grid: conus_50km_v1
+  # 104 x 55, lat 25-50. The terrestrial weather grid: the 2026-12-02 delivery's
+  # analysis_grid_CONUS_50km_v2_terrestrial_weather.nc is byte-identical to this file.
+  conus_50km_weather: data/analysis_grid_CONUS_50km.nc
+  # 107 x 67, extends to 19 N and is offset from the weather grid by a fraction of a cell; Eagle-I 2024 is on it
+  conus_50km_v1: data/analysis_grid_CONUS_50km_v1.nc
+default_grid: conus_50km_weather
 
 datasets:
   states:
@@ -24,7 +27,7 @@ datasets:
     kind: daily_grid
     path: weather_CONUS_2023event
     prefix: weather_CONUS
-    grid: conus_50km_v0
+    grid: conus_50km_weather
     product_version: v1
     cell_statistic: mean
     description: MRMS/RTMA hourly grids, 26 Mar - 8 Apr 2023 (cell mean, pre-v2.1)
@@ -32,32 +35,34 @@ datasets:
     kind: daily_grid
     path: weather_CONUS_2024event
     prefix: weather_CONUS
-    grid: conus_50km_v0
+    grid: conus_50km_weather
     product_version: v1
     cell_statistic: mean
     description: MRMS/RTMA hourly grids, May 2024 (not on this machine yet)
   weather_2024_jun:
     kind: daily_grid
-    path: weather_CONUS_2024jun_v3
+    path: weather_CONUS_2024jun_v2
     prefix: weather_CONUS
-    grid: conus_50km_v1
-    product_version: v3
-    cell_statistic: max
-    description: terrestrial weather v3 for June 2024 (expected from the LFT delivery; MRMS cell max per DATA_DICTIONARY v2.1)
+    grid: conus_50km_weather
+    product_version: v2.1
+    cell_statistic: max   # per variable in the files (cell_statistic attribute): MRMS and gust max, t2m mean, ...
+    description: >-
+      terrestrial weather v2.1 for June 2024, 90 variables (DATA_DICTIONARY v2.1); received 2026-12-02 as
+      terrestrial_weather_v2_June2024.zip. FLASH QPE products are missing on 2024-06-26.
 
   # ---- wildfire
   fires_2023_marapr:
     kind: daily_grid
     path: fires_analysis_grid_2023event
     prefix: fires_analysis_grid
-    grid: conus_50km_v0
+    grid: conus_50km_weather
     cell_statistic: mean
     description: FRP daily grids, 2023 event
   fires_2024_may:
     kind: daily_grid
     path: fires_analysis_grid_2024event
     prefix: fires_analysis_grid
-    grid: conus_50km_v0
+    grid: conus_50km_weather
     cell_statistic: mean
     description: FRP daily grids, May 2024 (not on this machine yet)
   fire_events:

@@ -1,0 +1,31 @@
+id: heavy_rain_1h
+version: 2
+status: draft
+label: Heavy 1-h rainfall
+family: terrestrial
+variable:
+  name: MultiSensor_QPE_01H_Pass2_00.00
+  units: mm
+  product: MRMS gauge-corrected 1-h QPE, cell max (v2.1)
+cell_aggregation: max
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 25
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer (cell-max products)
+  supersedes: heavy_rain_1h@v1
+  basis: V3 terrestrial hazards video (25 mm/h); 23,520 cell-hours in June 2024
+notes: 'For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the
+  largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean
+  grids (see v1). Draft: thresholds still to be reviewed with the team. Frequent on cell maxima: a single
+  1 km pixel can pass it, so a time window or minimum duration may be needed.'

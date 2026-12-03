@@ -1,0 +1,32 @@
+id: rotation_track
+version: 2
+status: draft
+label: Rotation track (MRMS, 60 min)
+family: terrestrial
+variable:
+  name: RotationTrackML60min_00.50
+  units: 0.001 s-1
+  product: MRMS RotationTrackML60min, cell max (v2.1)
+cell_aggregation: max
+time_window:
+  length: 1h
+  statistic: max
+threshold:
+  type: absolute
+  op: '>='
+  value: 20
+merge_gap: 0h
+min_duration: 1h
+region: CONUS
+bridge_missing: false
+exposure: excess
+provenance:
+  created: '2026-12-02'
+  author: hazard explorer (cell-max products)
+  supersedes: rotation_track@v1
+  basis: provisional 0.02 s-1, about the 99th percentile of non-zero June 2024 cell maxima (7,465 cell-hours);
+    0.01 s-1 occurs in 45,000
+notes: 'For the v2.1+ terrestrial weather products, where MRMS/RTMA variables are the cell MAXIMUM (the
+  largest 1 km value in the 50 km cell), so point-scale criteria apply. Do not use with the older cell-mean
+  grids (see v1). Draft: thresholds still to be reviewed with the team. Needs a physical criterion from
+  the literature or SPC rotation-track practice before it leaves draft.'
