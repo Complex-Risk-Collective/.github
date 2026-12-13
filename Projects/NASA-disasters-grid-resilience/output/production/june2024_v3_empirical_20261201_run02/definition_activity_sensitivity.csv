@@ -1,0 +1,6 @@
+hazard,old_style_cell_hours,candidate_cell_hours,comparison
+precipitation,212139,13584,"Old-style percentile policies on SAME V3 June data, corrected persistence; not legacy production reproduction"
+wind,62718,5217,"Old-style percentile policies on SAME V3 June data, corrected persistence; not legacy production reproduction"
+heat,110259,21973,"Old-style percentile policies on SAME V3 June data, corrected persistence; not legacy production reproduction"
+cold,110157,16676,"Old-style percentile policies on SAME V3 June data, corrected persistence; not legacy production reproduction"
+space_weather,4097,1081,"Same absolute threshold/persistence, unscreened vs support-screened GeoE; domain masked"

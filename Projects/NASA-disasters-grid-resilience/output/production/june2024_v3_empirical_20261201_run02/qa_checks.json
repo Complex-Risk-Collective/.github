@@ -1,0 +1,23 @@
+{
+  "time_labels": 720,
+  "events": 6370,
+  "pairs": 539,
+  "label_mask_and_event_conservation": "passed",
+  "cascade_evidence_conservation": "passed",
+  "unsupported_and_outside_domain_masks": "passed",
+  "videos": {
+    "hazards_five_panel.mp4": {
+      "frames": 720,
+      "seconds": 90.0,
+      "bytes": 33571543,
+      "full_decode": "passed"
+    },
+    "multihazards_two_panel.mp4": {
+      "frames": 720,
+      "seconds": 90.0,
+      "bytes": 678898,
+      "full_decode": "passed"
+    }
+  },
+  "regression_tests": "13 passed"
+}

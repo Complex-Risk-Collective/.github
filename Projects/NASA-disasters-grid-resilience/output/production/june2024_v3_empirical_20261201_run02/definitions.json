@@ -1,0 +1,72 @@
+{
+  "version": "june2024_v3_empirical_20261201",
+  "status": "Empirical candidate definitions, not independently validated production standards",
+  "support_fraction": 0.8,
+  "precipitation": {
+    "variable": "MultiSensor_QPE_01H_Pass2_00.00",
+    "cell_statistic": "max",
+    "wet_hour_mm": 0.1,
+    "wet_percentile": 95,
+    "absolute_floor_mm": 25,
+    "minimum_reference_wet_hours": 20,
+    "reference": "V3 June 2024; in-sample wet-hour sensitivity, not climatology",
+    "minimum_hours": 1
+  },
+  "wind": {
+    "variable": "i10fg",
+    "cell_statistic": "max",
+    "threshold_m_s": 25.7,
+    "minimum_hours": 1,
+    "sustained_tag_m_s": 17.5,
+    "sustained_tag_hours": 6
+  },
+  "temperature": {
+    "variable": "t2m",
+    "cell_statistic": "mean",
+    "heat_percentile": 99,
+    "cold_percentile": 1,
+    "minimum_hours": 3,
+    "reference": "Legacy mean RTMA June 2024 + June 2025; short two-year reference, not mature climatology; bilinear interpolation inside old grid only",
+    "heatwave_daily_max_percentile": 95,
+    "coldwave_daily_min_percentile": 5,
+    "wave_minimum_days": 3,
+    "minimum_daily_hours": 24
+  },
+  "space_weather": {
+    "threshold_mV_km": 100,
+    "minimum_native_minutes": 5,
+    "hourly_minimum_minute_fraction": 0.9,
+    "screened_branch": {
+      "maximum_observatory_distance_km": 500,
+      "minimum_nobs_fraction_of_daily_p90": 0.8,
+      "roster_transition_guard_minutes": 10
+    },
+    "caveat": "Distance/roster gates are support sensitivities, not proof of artifact. Unknown legacy Quality codes are not used to reject data. No amplitude clipping.",
+    "model": "Uniform legacy EMTF 2022.12 month; cleaned 2024.07 compared separately on available days"
+  },
+  "wildfire": {
+    "source": "wildfire/fire_events.gpkg events layer",
+    "minimum_final_area_km2": 5,
+    "mapping": "polygon/cell positive-area intersection on V3 grid; preserve inventory IDs",
+    "temporal_support": "daily start/end dates repeated hourly; final footprint, not hourly fire progression"
+  },
+  "objects": {
+    "spatial_connectivity": 8,
+    "tracking": "one-to-one maximum overlap, minimum intersection/minimum-object-area 0.25",
+    "gap_bridging": false,
+    "minimum_cells": 1,
+    "duration_cap": null,
+    "caveat": "splits/merges recorded; no automatic union of all branches; single-cell detections retained at 50 km"
+  },
+  "compound": "different physical hazard families active in the same cell in the same UTC hour",
+  "candidate_cascade_lags_hours": {
+    "wind->precipitation": 3,
+    "precipitation->wind": 3,
+    "wind->wildfire": 6,
+    "heat->wildfire": 6,
+    "cold->wind": 3,
+    "wind->cold": 3
+  },
+  "cascade_caveat": "End-to-start ordered, non-overlapping events with actual same-cell evidence within lag; no fallback or space-weather causal edge. Fire dates too coarse: fire-directed pairs flagged daily-time-uncertain.",
+  "causality": "Neither compound co-exposure nor candidate cascade establishes physical interaction or causality"
+}

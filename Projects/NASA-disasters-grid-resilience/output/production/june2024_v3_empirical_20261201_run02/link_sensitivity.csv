@@ -1,0 +1,3 @@
+variant,n_events,n_edges,n_components,largest_component_events,largest_component_fraction
+strict_evidence,6370,539,5843,21,0.0032967032967032967
+permissive_24_48h_cumulative_footprints,6370,4359,3820,1433,0.22496075353218212

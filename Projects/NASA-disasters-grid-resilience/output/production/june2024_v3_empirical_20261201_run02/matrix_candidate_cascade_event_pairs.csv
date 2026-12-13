@@ -1,0 +1,7 @@
+,space_weather,wind,precipitation,heat,cold,wildfire
+space_weather,0,0,0,0,0,0
+wind,0,0,47,0,5,0
+precipitation,0,155,0,0,0,0
+heat,0,0,0,0,0,0
+cold,0,1,0,0,0,0
+wildfire,0,0,0,0,0,0

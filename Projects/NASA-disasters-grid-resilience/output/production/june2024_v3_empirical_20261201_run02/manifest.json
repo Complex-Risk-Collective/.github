@@ -1,0 +1,730 @@
+{
+  "definitions": {
+    "version": "june2024_v3_empirical_20261201",
+    "status": "Empirical candidate definitions, not independently validated production standards",
+    "support_fraction": 0.8,
+    "precipitation": {
+      "variable": "MultiSensor_QPE_01H_Pass2_00.00",
+      "cell_statistic": "max",
+      "wet_hour_mm": 0.1,
+      "wet_percentile": 95,
+      "absolute_floor_mm": 25,
+      "minimum_reference_wet_hours": 20,
+      "reference": "V3 June 2024; in-sample wet-hour sensitivity, not climatology",
+      "minimum_hours": 1
+    },
+    "wind": {
+      "variable": "i10fg",
+      "cell_statistic": "max",
+      "threshold_m_s": 25.7,
+      "minimum_hours": 1,
+      "sustained_tag_m_s": 17.5,
+      "sustained_tag_hours": 6
+    },
+    "temperature": {
+      "variable": "t2m",
+      "cell_statistic": "mean",
+      "heat_percentile": 99,
+      "cold_percentile": 1,
+      "minimum_hours": 3,
+      "reference": "Legacy mean RTMA June 2024 + June 2025; short two-year reference, not mature climatology; bilinear interpolation inside old grid only",
+      "heatwave_daily_max_percentile": 95,
+      "coldwave_daily_min_percentile": 5,
+      "wave_minimum_days": 3,
+      "minimum_daily_hours": 24
+    },
+    "space_weather": {
+      "threshold_mV_km": 100,
+      "minimum_native_minutes": 5,
+      "hourly_minimum_minute_fraction": 0.9,
+      "screened_branch": {
+        "maximum_observatory_distance_km": 500,
+        "minimum_nobs_fraction_of_daily_p90": 0.8,
+        "roster_transition_guard_minutes": 10
+      },
+      "caveat": "Distance/roster gates are support sensitivities, not proof of artifact. Unknown legacy Quality codes are not used to reject data. No amplitude clipping.",
+      "model": "Uniform legacy EMTF 2022.12 month; cleaned 2024.07 compared separately on available days"
+    },
+    "wildfire": {
+      "source": "wildfire/fire_events.gpkg events layer",
+      "minimum_final_area_km2": 5,
+      "mapping": "polygon/cell positive-area intersection on V3 grid; preserve inventory IDs",
+      "temporal_support": "daily start/end dates repeated hourly; final footprint, not hourly fire progression"
+    },
+    "objects": {
+      "spatial_connectivity": 8,
+      "tracking": "one-to-one maximum overlap, minimum intersection/minimum-object-area 0.25",
+      "gap_bridging": false,
+      "minimum_cells": 1,
+      "duration_cap": null,
+      "caveat": "splits/merges recorded; no automatic union of all branches; single-cell detections retained at 50 km"
+    },
+    "compound": "different physical hazard families active in the same cell in the same UTC hour",
+    "candidate_cascade_lags_hours": {
+      "wind->precipitation": 3,
+      "precipitation->wind": 3,
+      "wind->wildfire": 6,
+      "heat->wildfire": 6,
+      "cold->wind": 3,
+      "wind->cold": 3
+    },
+    "cascade_caveat": "End-to-start ordered, non-overlapping events with actual same-cell evidence within lag; no fallback or space-weather causal edge. Fire dates too coarse: fire-directed pairs flagged daily-time-uncertain.",
+    "causality": "Neither compound co-exposure nor candidate cascade establishes physical interaction or causality"
+  },
+  "inputs": [
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240601.nc",
+      "bytes": 11973503,
+      "mtime_ns": 1794009145138858676
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240602.nc",
+      "bytes": 12364209,
+      "mtime_ns": 1794013186650657058
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240603.nc",
+      "bytes": 12494092,
+      "mtime_ns": 1794017231350210786
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240604.nc",
+      "bytes": 12356819,
+      "mtime_ns": 1794021260021087050
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240605.nc",
+      "bytes": 12202851,
+      "mtime_ns": 1794025203000742316
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240606.nc",
+      "bytes": 11961427,
+      "mtime_ns": 1794029119105304599
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240607.nc",
+      "bytes": 12060388,
+      "mtime_ns": 1794033079135097980
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240608.nc",
+      "bytes": 12148412,
+      "mtime_ns": 1794037026113007903
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240609.nc",
+      "bytes": 12231909,
+      "mtime_ns": 1794040995146477461
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240610.nc",
+      "bytes": 12257616,
+      "mtime_ns": 1794044951659305215
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240611.nc",
+      "bytes": 11927048,
+      "mtime_ns": 1794048912964074492
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240612.nc",
+      "bytes": 11786877,
+      "mtime_ns": 1794052884180832744
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240613.nc",
+      "bytes": 11823600,
+      "mtime_ns": 1794056804608466029
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240614.nc",
+      "bytes": 12095798,
+      "mtime_ns": 1794060737331326962
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240615.nc",
+      "bytes": 11936998,
+      "mtime_ns": 1794064658876953483
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240616.nc",
+      "bytes": 11785738,
+      "mtime_ns": 1794068662498587132
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240617.nc",
+      "bytes": 12082950,
+      "mtime_ns": 1794072631591487646
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240618.nc",
+      "bytes": 12330828,
+      "mtime_ns": 1794076542830049992
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240619.nc",
+      "bytes": 12210796,
+      "mtime_ns": 1794080460075764298
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240620.nc",
+      "bytes": 12260285,
+      "mtime_ns": 1794084356599581957
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240621.nc",
+      "bytes": 12434204,
+      "mtime_ns": 1794088271892315149
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240622.nc",
+      "bytes": 12406043,
+      "mtime_ns": 1794092237477077723
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240623.nc",
+      "bytes": 12332939,
+      "mtime_ns": 1794096184319687486
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240624.nc",
+      "bytes": 12215425,
+      "mtime_ns": 1794100183618497729
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240625.nc",
+      "bytes": 11998435,
+      "mtime_ns": 1794104177273254395
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240626.nc",
+      "bytes": 12142793,
+      "mtime_ns": 1794108079997854233
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240627.nc",
+      "bytes": 12689245,
+      "mtime_ns": 1794112280639557838
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240628.nc",
+      "bytes": 12355330,
+      "mtime_ns": 1794116283571410656
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240629.nc",
+      "bytes": 12366621,
+      "mtime_ns": 1794120281637129545
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/daily/weather_CONUS_20240630.nc",
+      "bytes": 12579648,
+      "mtime_ns": 1794124300955876350
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240601.nc",
+      "bytes": 13769188,
+      "mtime_ns": 1775049879641675949
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240602.nc",
+      "bytes": 14329331,
+      "mtime_ns": 1775054604449211955
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240603.nc",
+      "bytes": 14479708,
+      "mtime_ns": 1775059352545989037
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240604.nc",
+      "bytes": 14205174,
+      "mtime_ns": 1775064154981737018
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240605.nc",
+      "bytes": 13976245,
+      "mtime_ns": 1775068860852218032
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240606.nc",
+      "bytes": 13719449,
+      "mtime_ns": 1775073571194053054
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240607.nc",
+      "bytes": 13882532,
+      "mtime_ns": 1775078286665794969
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240608.nc",
+      "bytes": 14053956,
+      "mtime_ns": 1775083004651486039
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240609.nc",
+      "bytes": 14180227,
+      "mtime_ns": 1775087713770022035
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240610.nc",
+      "bytes": 14112918,
+      "mtime_ns": 1775092435571612000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240611.nc",
+      "bytes": 13503798,
+      "mtime_ns": 1775097144372380018
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240612.nc",
+      "bytes": 13207647,
+      "mtime_ns": 1775101874939025044
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240613.nc",
+      "bytes": 13368732,
+      "mtime_ns": 1775106579892753005
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240614.nc",
+      "bytes": 13923367,
+      "mtime_ns": 1775111290450713992
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240615.nc",
+      "bytes": 13716867,
+      "mtime_ns": 1772761395455458045
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240616.nc",
+      "bytes": 13498124,
+      "mtime_ns": 1772766095303959966
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240617.nc",
+      "bytes": 13955200,
+      "mtime_ns": 1772770692996924996
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240618.nc",
+      "bytes": 14156622,
+      "mtime_ns": 1772775375697352052
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240619.nc",
+      "bytes": 13938707,
+      "mtime_ns": 1772780149141072035
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240620.nc",
+      "bytes": 14036245,
+      "mtime_ns": 1772784905166653991
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240621.nc",
+      "bytes": 14287572,
+      "mtime_ns": 1772789626436280012
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240622.nc",
+      "bytes": 14234371,
+      "mtime_ns": 1772794335730401993
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240623.nc",
+      "bytes": 14117072,
+      "mtime_ns": 1772799098813827038
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240624.nc",
+      "bytes": 13931993,
+      "mtime_ns": 1772803919443621993
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240625.nc",
+      "bytes": 13683951,
+      "mtime_ns": 1772808720890956044
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240626.nc",
+      "bytes": 14347566,
+      "mtime_ns": 1772813037629660010
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240627.nc",
+      "bytes": 14887596,
+      "mtime_ns": 1772817803680737019
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240628.nc",
+      "bytes": 14367296,
+      "mtime_ns": 1772754915913988948
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240629.nc",
+      "bytes": 14510961,
+      "mtime_ns": 1772754916298954964
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20240630.nc",
+      "bytes": 14602117,
+      "mtime_ns": 1772754916599933028
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250601.nc",
+      "bytes": 13585113,
+      "mtime_ns": 1786166843270300031
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250602.nc",
+      "bytes": 13826955,
+      "mtime_ns": 1786171440816285968
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250603.nc",
+      "bytes": 13877624,
+      "mtime_ns": 1786176137320058942
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250604.nc",
+      "bytes": 14297011,
+      "mtime_ns": 1786180773605368972
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250605.nc",
+      "bytes": 14504320,
+      "mtime_ns": 1786185396541960001
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250606.nc",
+      "bytes": 14453224,
+      "mtime_ns": 1786190121238816023
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250607.nc",
+      "bytes": 13976280,
+      "mtime_ns": 1786194807677553058
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250608.nc",
+      "bytes": 13917620,
+      "mtime_ns": 1786199504213454008
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250609.nc",
+      "bytes": 14180693,
+      "mtime_ns": 1786204196643069983
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250610.nc",
+      "bytes": 14284775,
+      "mtime_ns": 1786208909096781969
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250611.nc",
+      "bytes": 14234608,
+      "mtime_ns": 1786213598818313956
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250612.nc",
+      "bytes": 14381332,
+      "mtime_ns": 1786218182443704009
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250613.nc",
+      "bytes": 14527274,
+      "mtime_ns": 1786222892437353015
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250614.nc",
+      "bytes": 14394113,
+      "mtime_ns": 1786227509662235022
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250615.nc",
+      "bytes": 14112772,
+      "mtime_ns": 1786232223834751010
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250616.nc",
+      "bytes": 14132656,
+      "mtime_ns": 1786236870828475952
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250617.nc",
+      "bytes": 14334766,
+      "mtime_ns": 1786241494810528994
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250618.nc",
+      "bytes": 14284239,
+      "mtime_ns": 1786246185925935030
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250619.nc",
+      "bytes": 13861585,
+      "mtime_ns": 1786250801414741039
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250620.nc",
+      "bytes": 13987864,
+      "mtime_ns": 1786255491769487023
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250621.nc",
+      "bytes": 13634246,
+      "mtime_ns": 1786260075574872971
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250622.nc",
+      "bytes": 13766887,
+      "mtime_ns": 1786264769463544965
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250623.nc",
+      "bytes": 13751495,
+      "mtime_ns": 1786269471581320047
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250624.nc",
+      "bytes": 13887380,
+      "mtime_ns": 1786274191795258999
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250625.nc",
+      "bytes": 14302039,
+      "mtime_ns": 1786278904721636057
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250626.nc",
+      "bytes": 14475036,
+      "mtime_ns": 1786283526486397982
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250627.nc",
+      "bytes": 14492772,
+      "mtime_ns": 1786288189130877972
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250628.nc",
+      "bytes": 14387355,
+      "mtime_ns": 1786292842772711992
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250629.nc",
+      "bytes": 14281104,
+      "mtime_ns": 1786297451837385058
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/weather_CONUS_20250630.nc",
+      "bytes": 14423470,
+      "mtime_ns": 1786302165708958030
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240601-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717286906000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240602-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717373324000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240603-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717459561000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240604-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717546054000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240605-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717632451000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240606-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717718944000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240607-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717805282000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240608-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717891921000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240609-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1717978060000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240610-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718064544000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240611-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718157682000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240612-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718237273000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240613-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718323777000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240614-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718409970000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240615-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718496311000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240616-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 15063120,
+      "mtime_ns": 1718517830000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240617-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718921432000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240618-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718929146000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240619-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718933978000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240620-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1718938301000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240621-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719015063000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240622-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719101507000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240623-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719187853000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240624-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719274175000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240625-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59874936,
+      "mtime_ns": 1719360668000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240626-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719447070000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240627-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 40860080,
+      "mtime_ns": 1719537089000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240628-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719619866000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/2024-2025/20240628-empirical-EMTF-3D-v2024.07.nc",
+      "bytes": 66845770,
+      "mtime_ns": 1794863895000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240629-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719706266000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/2024-2025/20240629-empirical-EMTF-3D-v2024.07.nc",
+      "bytes": 66845770,
+      "mtime_ns": 1794863895000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/space_weather/NOAA_geoE/20240630-empirical-EMTF-2022.12-2022.12.nc",
+      "bytes": 59958152,
+      "mtime_ns": 1719792722000000000
+    },
+    {
+      "path": "/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/wildfire/fire_events.gpkg",
+      "bytes": 565248,
+      "mtime_ns": 1786499857465787477
+    },
+    {
+      "path": "/Users/ryanmc/Documents/Complex_Risk_Science/dev/Complex-Risk-Collective/.github/Projects/NASA-disasters-grid-resilience/data_processing/june_hazard_experiment.py",
+      "bytes": 38277,
+      "mtime_ns": 1796139792532956870
+    }
+  ],
+  "code_sha256": "471f2816d3b27f79a05356c7e3091f9cf14a03446b83a4a1f1dff0ce90827e54",
+  "graph_comparison": [
+    {
+      "variant": "strict_evidence",
+      "n_events": 6370,
+      "n_edges": 539,
+      "n_components": 5843,
+      "largest_component_events": 21,
+      "largest_component_fraction": 0.0032967032967032967
+    },
+    {
+      "variant": "permissive_24_48h_cumulative_footprints",
+      "n_events": 6370,
+      "n_edges": 4359,
+      "n_components": 3820,
+      "largest_component_events": 1433,
+      "largest_component_fraction": 0.22496075353218212
+    }
+  ],
+  "reference_valid_cells": {
+    "heat": 3289,
+    "cold": 3289,
+    "heatwave": 3289,
+    "coldwave": 3289
+  },
+  "limitations": [
+    "June-only detection clips events at month boundaries; censor flags retained",
+    "No independently verified event references or performance scores",
+    "Legacy reference grid excludes portions of the expanded V3 southern domain",
+    "Hourly compounding is co-exposure, not proof of subhour simultaneity",
+    "Fire inventory final polygons and daily dates do not resolve hourly progression",
+    "GeoE support screening can remove genuine events; unfiltered branch retained",
+    "No native-minute persistence across midnight; at most four edge minutes affected per day"
+  ]
+}
