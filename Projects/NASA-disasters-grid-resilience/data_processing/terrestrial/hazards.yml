@@ -1,19 +1,33 @@
 # Hazard definitions for hazard_flags.py
 #
-# Each flag is a list of conditions; a flag is 1 if ANY condition is met (OR),
-# 0 if none is met and at least one has data, -1 if none has data.
+# Rules used to keep hazards distinct (see the hazard review, Nov 2026):
+#   - one physical mechanism of grid damage per hazard
+#   - no variable is a TRIGGER in two hazards (filters may be shared)
+#   - everything that is not a core hazard goes under `context`
 #
-# condition fields
+# A flag has
+#   conditions  triggers, OR-combined: the hazard is on if ANY trigger is met
+#   filters     optional, AND-combined: a trigger hit only counts where ALL
+#               filters are met. Filters never turn a flag on by themselves.
+#
+# Flag values: 1 present, 0 absent, -1 no data
+#   -1 if no trigger has data, or if a trigger is met but a filter has no data
+#      (the hit cannot be confirmed)
+#
+# condition / filter fields
 #   var        variable name in the daily file
 #   op         one of >=  >  <=  <
 #   threshold  in the variable's own units (see DATA_DICTIONARY.md);
 #              temperatures are in degC
 #   validity   name of an entry under `validity` below; omit for no check
 #
-# hazards  counted in hazard_count
-# context  storm-intensity indicators, NOT counted (they drive several hazards
-#          at once and would double count); used later to condition,
-#          e.g. P(hail | convective storm)
+# hazards  counted in hazard_count, used by co-occurrence, outages and events
+# context  indicators, NOT counted (they drive several hazards at once or are
+#          not grid hazards on their own); used to condition, e.g.
+#          P(outage | extreme_wind, dry_air)
+#
+# Thresholds marked "starting value" still need base-rate maps, threshold
+# sensitivity and case checks (cases.yml) before they are final.
 
 min_valid: 0.5          # grid cell is "no data" when its valid share is below this
 
@@ -27,71 +41,72 @@ validity:
     reference: MultiSensor_QPE_01H_Pass2_00.00
 
 hazards:
-  hail:
-    description: 60-min max MESH >= 25 mm (1 in, severe hail)
+  severe_convection:
+    description: >-
+      severe convection (hail/tornado): 60-min max MESH >= 25 mm (1 in) OR
+      60-min rotation track >= 0.015 s-1. Storm wind is NOT included
+      (see extreme_wind and the vil_density context flag)
     conditions:
       - {var: MESH_Max_60min_00.50, op: ">=", threshold: 25.0, validity: mrms}
+      - {var: RotationTrackML60min_00.50, op: ">=", threshold: 15.0, validity: mrms}   # stored in 1e-3 s-1
 
-  wind_gust:
-    description: RTMA 10 m gust >= 25.7 m/s (50 kt) at HH:00; large-scale wind, misses short storm gusts
+  extreme_wind:
+    description: >-
+      RTMA 10 m gust >= 25.7 m/s (50 kt, SPC severe) at HH:00, any cause;
+      misses most short convective gusts
     conditions:
       - {var: i10fg, op: ">=", threshold: 25.7, validity: rtma}
 
-  wind_storm:
-    description: "thunderstorm/downburst wind potential: VIL density >= 3.5 g m-3 (radar proxy)"
-    conditions:
-      - {var: VIL_Density_00.50, op: ">=", threshold: 3.5, validity: mrms}
-
-  rotation:
-    description: 60-min rotation track >= 0.015 s-1 (values stored in 1e-3 s-1)
-    conditions:
-      - {var: RotationTrackML60min_00.50, op: ">=", threshold: 15.0, validity: mrms}
-
-
-  flash_flood:
-    description: rain >= 100% of flash-flood guidance OR 1-h rain ARI >= 10 yr
+  flood:
+    description: >-
+      flood / extreme rain: rain >= 100% of flash-flood guidance OR 1-h rain
+      ARI >= 10 yr, where less than half of the cell has snow (rain only)
     conditions:
       - {var: FLASH_QPE_FFGMAX_00.00, op: ">=", threshold: 100.0, validity: flash}
       - {var: FLASH_QPE_ARI01H_00.00, op: ">=", threshold: 10.0, validity: flash}
+    filters:
+      - {var: PrecipFlag_frac_snow, op: "<", threshold: 0.5, validity: mrms}   # complement of heavy_snow
 
-  heavy_rain_72h:
-    description: 72-h QPE >= 100 mm (prolonged rain / saturation)
+  extreme_heat:
+    description: >-
+      max heat index >= 40.6 C (105 F, NWS advisory) OR max 2 m temperature
+      >= 38 C (dry heat; starting value)
     conditions:
-      - {var: MultiSensor_QPE_72H_Pass2_00.00, op: ">=", threshold: 100.0, validity: mrms}
+      - {var: heat_index_max, op: ">=", threshold: 40.6, validity: rtma}   # degC
+      - {var: t2m_max, op: ">=", threshold: 38.0, validity: rtma}          # degC, starting value
 
-  heat:
-    description: max heat index >= 40.6 C (105 F, NWS heat advisory level)
+  extreme_cold:
+    description: min 2 m temperature <= -18 C (0 F; starting value)
     conditions:
-      - {var: heat_index_max, op: ">=", threshold: 40.6, validity: rtma}     # degC
+      - {var: t2m_min, op: "<=", threshold: -18.0, validity: rtma}         # degC
+
+  heavy_snow:
+    description: >-
+      1-h precipitation (liquid equivalent) >= 2.5 mm (~1 in/h snow at 10:1)
+      where at least half of the cell has snow; starting value, radar
+      underestimates snow
+    conditions:
+      - {var: MultiSensor_QPE_01H_Pass2_00.00, op: ">=", threshold: 2.5, validity: mrms}
+    filters:
+      - {var: PrecipFlag_frac_snow, op: ">=", threshold: 0.5, validity: mrms}  # complement of flood
 
   fire_weather:
-    description: RH <= 15% with strong wind on >= 25% of cell
+    description: >-
+      RH <= 15% with sustained wind >= 8.9 m/s or gust >= 11.2 m/s on >= 25%
+      of cell (per 2.5 km pixel). TODO at next RTMA run: sustained wind only,
+      so i10fg is a trigger in extreme_wind alone
     conditions:
       - {var: fireweather_frac, op: ">=", threshold: 0.25, validity: rtma}
 
-  freeze:
-    description: min 2 m temperature <= 0 C
-    conditions:
-      - {var: t2m_min, op: "<=", threshold: 0.0, validity: rtma}             # degC
-
-  snow:
-    description: snow on >= 10% of cell
-    conditions:
-      - {var: PrecipFlag_frac_snow, op: ">=", threshold: 0.10, validity: mrms}
-
-  low_visibility:
-    description: visibility < 1 km on >= 25% of cell
-    conditions:
-      - {var: vis_frac_lt1km, op: ">=", threshold: 0.25, validity: rtma}
-
 context:
-  lightning:            # moved from hazards: "> 0" fires for every thunderstorm, so
-                        # lightning + any other flag made almost every summer storm
-                        # multi-hazard (97% of MH events, Aug 4-16 2024). Kept as a
-                        # thunderstorm indicator; not counted, not used by events.py.
+  lightning:            # "> 0" fires for every thunderstorm, so lightning +
+                        # any other flag made almost every summer storm
+                        # multi-hazard (97% of MH events, Aug 4-16 2024).
+                        # Candidate hazard later with a high-density threshold.
     description: CG flash density (15-min avg) > 0
     conditions:
       - {var: NLDN_CG_015min_AvgDensity_00.00, op: ">", threshold: 0.0, validity: mrms}
+
   convective_storm:
     description: composite reflectivity >= 50 dBZ
     conditions:
@@ -101,3 +116,24 @@ context:
     description: 50 dBZ echo top >= 8 km (strong, tall cores)
     conditions:
       - {var: EchoTop_50_00.50, op: ">=", threshold: 8.0, validity: mrms}
+
+  vil_density:          # was hazard wind_storm. Candidate severe_convection
+                        # trigger: test against SPC wind reports first
+    description: VIL density >= 3.5 g m-3 (hail / downburst proxy)
+    conditions:
+      - {var: VIL_Density_00.50, op: ">=", threshold: 3.5, validity: mrms}
+
+  heavy_rain_72h:       # was a hazard; now conditions e.g. wind on soaked ground
+    description: 72-h QPE >= 100 mm (prolonged rain / saturated soil)
+    conditions:
+      - {var: MultiSensor_QPE_72H_Pass2_00.00, op: ">=", threshold: 100.0, validity: mrms}
+
+  dry_air:
+    description: min RH <= 15% in the cell
+    conditions:
+      - {var: rh2_min, op: "<=", threshold: 15.0, validity: rtma}
+
+  low_visibility:       # was a hazard; little link to outages
+    description: visibility < 1 km on >= 25% of cell
+    conditions:
+      - {var: vis_frac_lt1km, op: ">=", threshold: 0.25, validity: rtma}

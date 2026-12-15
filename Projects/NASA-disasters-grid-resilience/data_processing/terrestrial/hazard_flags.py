@@ -10,9 +10,13 @@ and writes, per day, hourly flags on the same 50 km grid:
 
 Two kinds of flags:
   * hazards  - impact hazards; counted in `hazard_count`
-  * context  - storm-intensity indicators; NOT counted (they drive several
-               hazards at once and would double count), used later to
-               condition, e.g. P(hail | convective storm)
+  * context  - indicators; NOT counted (they drive several hazards at once or
+               are not grid hazards on their own), used later to condition,
+               e.g. P(outage | extreme_wind, dry_air)
+
+Each flag has triggers (`conditions`, OR) and optional `filters` (AND): a
+trigger hit counts only where all filters are met. A hit whose filter has no
+data is -1 (cannot be confirmed).
 
 All variables and thresholds live in hazards.yml (next to this script, or
 pass --config); edit them there. A copy is saved with the output as
@@ -39,6 +43,17 @@ OPS = {">=": np.greater_equal, ">": np.greater,
        "<=": np.less_equal, "<": np.less}
 
 
+def _check_conditions(path, name, key, conds, cfg):
+    for c in conds:
+        miss = {"var", "op", "threshold"} - set(c)
+        if miss:
+            raise ValueError(f"{path}: {name} {key} entry missing {sorted(miss)}")
+        if c["op"] not in OPS:
+            raise ValueError(f"{path}: {name} op {c['op']!r}, use one of {list(OPS)}")
+        if c.get("validity") is not None and c["validity"] not in cfg["validity"]:
+            raise ValueError(f"{path}: {name} validity {c['validity']!r} not under `validity`")
+
+
 def load_config(path=DEFAULT_CONFIG):
     """Read and check hazards.yml. Returns the config dict."""
     with open(path) as f:
@@ -49,6 +64,7 @@ def load_config(path=DEFAULT_CONFIG):
     if not cfg.get("hazards"):
         raise ValueError(f"{path}: no `hazards` defined")
     names = set()
+    triggers = {}                       # trigger variable -> hazard (hazards only)
     for group in ("hazards", "context"):
         for name, h in cfg[group].items():
             if name in names:
@@ -56,14 +72,18 @@ def load_config(path=DEFAULT_CONFIG):
             names.add(name)
             if not h or not h.get("conditions"):
                 raise ValueError(f"{path}: {name} has no conditions")
-            for c in h["conditions"]:
-                miss = {"var", "op", "threshold"} - set(c)
-                if miss:
-                    raise ValueError(f"{path}: {name} condition missing {sorted(miss)}")
-                if c["op"] not in OPS:
-                    raise ValueError(f"{path}: {name} op {c['op']!r}, use one of {list(OPS)}")
-                if c.get("validity") is not None and c["validity"] not in cfg["validity"]:
-                    raise ValueError(f"{path}: {name} validity {c['validity']!r} not under `validity`")
+            bad = set(h) - {"description", "conditions", "filters"}
+            if bad:
+                raise ValueError(f"{path}: {name} unknown keys {sorted(bad)}")
+            h["filters"] = h.get("filters") or []
+            _check_conditions(path, name, "condition", h["conditions"], cfg)
+            _check_conditions(path, name, "filter", h["filters"], cfg)
+            if group == "hazards":
+                for c in h["conditions"]:
+                    other = triggers.setdefault(c["var"], name)
+                    if other != name:
+                        print(f"  ! {path}: {c['var']} is a trigger in both {other} and "
+                              f"{name}; the two hazards overlap by definition")
     return cfg
 
 
@@ -112,10 +132,14 @@ def _condition(ds, cond, cfg):
     return hit, valid
 
 
-def make_flag(ds, conditions, cfg):
+def make_flag(ds, conditions, cfg, filters=()):
     """
-    OR-combine conditions. 1 if any condition hits; 0 if none hits and at
-    least one is valid; -1 if none is valid. None if no variable is present.
+    Triggers OR-combined: 1 if any trigger hits; 0 if none hits and at least
+    one is valid; -1 if none is valid. None if no trigger variable is present.
+
+    Filters AND-combined, applied to trigger hits only: a hit stays 1 where all
+    filters are met, becomes 0 where a filter is valid but not met, and -1 where
+    a filter has no data (or its variable is missing).
     """
     hits, valids = [], []
     for cond in conditions:
@@ -130,8 +154,32 @@ def make_flag(ds, conditions, cfg):
     for h, v in zip(hits[1:], valids[1:]):
         any_hit = any_hit | h
         any_valid = any_valid | v
+
+    if filters:
+        all_met = xr.ones_like(any_hit, dtype=bool)
+        all_valid = xr.ones_like(any_hit, dtype=bool)
+        for cond in filters:
+            res = _condition(ds, cond, cfg)
+            if res is None:                 # filter variable missing: cannot confirm
+                all_met = all_valid = xr.zeros_like(any_hit, dtype=bool)
+                break
+            all_met = all_met & res[0]
+            all_valid = all_valid & res[1]
+        flag = xr.where(any_hit & all_met, 1,
+                        xr.where(any_hit & ~all_valid, -1,
+                                 xr.where(any_valid, 0, -1))).astype("int8")
+        return flag
+
     flag = xr.where(any_hit, 1, xr.where(any_valid, 0, -1)).astype("int8")
     return flag
+
+
+def _describe(conds, filters):
+    s = " OR ".join(f"{c['var']} {c['op']} {c['threshold']}" for c in conds)
+    if filters:
+        s = f"({s}) AND " + " AND ".join(f"{c['var']} {c['op']} {c['threshold']}"
+                                          for c in filters)
+    return s
 
 
 def flag_dataset(ds, cfg):
@@ -140,16 +188,15 @@ def flag_dataset(ds, cfg):
     missing = []
     for group, table in (("hazard", cfg["hazards"]), ("context", cfg["context"])):
         for name, h in table.items():
-            conds = h["conditions"]
-            f = make_flag(ds, conds, cfg)
+            conds, filters = h["conditions"], h.get("filters") or []
+            f = make_flag(ds, conds, cfg, filters)
             if f is None:
                 missing.append(name)
                 continue
             # static variables (e.g. no time dim) are not expected here
             f.attrs = {"description": h.get("description", ""), "kind": group,
                        "flag_values": "1 present, 0 absent, -1 no data",
-                       "conditions": " OR ".join(f"{c['var']} {c['op']} {c['threshold']}"
-                                                 for c in conds)}
+                       "conditions": _describe(conds, filters)}
             out[name] = f
 
     hz = [n for n in cfg["hazards"] if n in out]
@@ -246,7 +293,7 @@ def run(daily_dir, out_dir, config=DEFAULT_CONFIG, pattern="weather_*_*.nc", ove
 
 
 if __name__ == "__main__":
-    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V2"
+    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V3"
     p = argparse.ArgumentParser()
     p.add_argument("--daily_dir", default=f"{PATH}/daily")
     p.add_argument("--out_dir", default=f"{PATH}/hazard_flags")

@@ -60,12 +60,24 @@ def load_config(path=DEFAULT_CONFIG):
     ev = cfg.setdefault("events", {})
     ev.setdefault("spatial_connectivity", 8)
     ev.setdefault("allow_drift", True)
-    base = {"gap_hours": 1, "min_cells": 1, "min_cell_hours": 1, "min_duration_hours": 1,
+    # small events: dropped if n_cells <= drop_max_cells AND duration <= drop_max_hours
+    # (0 / 0 = drop nothing)
+    base = {"gap_hours": 1, "drop_max_cells": 0, "drop_max_hours": 0,
             "spatial_connectivity": ev["spatial_connectivity"], "allow_drift": ev["allow_drift"],
             "split_daily_at_utc": None}
+    old_keys = {"min_cells", "min_cell_hours", "min_duration_hours"}
+    ev["per_hazard"] = ev.get("per_hazard") or {}
+    for where, d in [("defaults", ev.get("defaults") or {})] + \
+                    [(f"per_hazard.{n}", o or {}) for n, o in ev["per_hazard"].items()]:
+        if old_keys & set(d):
+            raise ValueError(f"{path}: events.{where}: {sorted(old_keys & set(d))} were replaced "
+                             f"by drop_max_cells and drop_max_hours (an event is dropped if it "
+                             f"has at most drop_max_cells cells AND lasts at most drop_max_hours hours)")
+    bad = set(ev.get("defaults") or {}) - set(base)
+    if bad:
+        raise ValueError(f"{path}: events.defaults: unknown keys {sorted(bad)}")
     base.update(ev.get("defaults") or {})
     ev["defaults"] = base
-    ev["per_hazard"] = ev.get("per_hazard") or {}
     for name, over in ev["per_hazard"].items():
         bad = set(over or {}) - set(base)
         if bad:
@@ -74,6 +86,20 @@ def load_config(path=DEFAULT_CONFIG):
             raise ValueError(f"{path}: events.per_hazard.{name}.spatial_connectivity must be 4 or 8")
     if ev["spatial_connectivity"] not in (4, 8):
         raise ValueError(f"{path}: events.spatial_connectivity must be 4 or 8")
+    if "overlap" in cfg:
+        raise ValueError(f"{path}: the `overlap` section is now called `extract`")
+    ov = cfg.get("extract") or {}
+    removed = {"window_hours", "gap_hours"} & set(ov)
+    if removed:
+        raise ValueError(f"{path}: extract: {sorted(removed)} are no longer used (an MH event "
+                         f"is now the area hit by all of a set's hazards, at any time in the set)")
+    known = {"include_background", "neighbors", "drop_max_cells", "drop_max_hours"}
+    bad = set(ov) - known
+    if bad:
+        raise ValueError(f"{path}: extract: unknown keys {sorted(bad)}")
+    cfg["extract"] = {"include_background": False, "neighbors": False,
+                      "drop_max_cells": base["drop_max_cells"],
+                      "drop_max_hours": base["drop_max_hours"], **ov}
     lk = cfg.setdefault("linking", {})
     lk["lag_hours"] = lk.get("lag_hours") or {}
     lk["background"] = set(lk.get("background") or [])
@@ -209,8 +235,9 @@ def daily_slabs(times, split_hour):
 
 def label_events(flags, rules, structure, times=None):
     """
-    Label space-time components of flag == 1 (after gap filling) and keep those
-    that pass the size rules. Returns list of dicts with the event's cell-hours
+    Label space-time components of flag == 1 (after gap filling) and drop small
+    ones: at most drop_max_cells cells AND at most drop_max_hours hours long.
+    Returns list of dicts with the event's cell-hours
     (flat indices into time*ncell + cell) and summary counts, plus attrition.
     With rules['split_daily_at_utc'] = H, components are cut at H UTC each day,
     so an event cannot run across days (e.g. lightning: one afternoon's storms).
@@ -251,14 +278,8 @@ def label_events(flags, rules, structure, times=None):
         t0, t1 = int(t.min()), int(t.max())
         cell_hours = int(hits.sum())
         duration = t1 - t0 + 1
-        if len(cells) < rules["min_cells"]:
-            fails["min_cells"] += 1
-            continue
-        if cell_hours < rules["min_cell_hours"]:
-            fails["min_cell_hours"] += 1
-            continue
-        if duration < rules["min_duration_hours"]:
-            fails["min_duration_hours"] += 1
+        if len(cells) <= rules["drop_max_cells"] and duration <= rules["drop_max_hours"]:
+            fails["small"] += 1                         # small in space AND short in time
             continue
         window = flag_2d[t0:t1 + 1][:, cells]          # footprint x time span
         events.append(dict(
@@ -461,15 +482,156 @@ def split_quiet(comp, t0, t1, links, quiet_hours):
             run_end = t1[u] if run_end is None else max(run_end, t1[u])
             block[u] = (g, k)
         n_split += k > 0
-    lk = links[[a in block and b in block and block[a] == block[b]
-                for a, b in zip(links["uid_a"], links["uid_b"])]]
+    lk = links[np.array([a in block and b in block and block[a] == block[b]
+                         for a, b in zip(links["uid_a"], links["uid_b"])], dtype=bool)]
     return connected_sets(list(block), lk), n_split
+
+
+# =========================================================================
+# MULTI-HAZARD OVERLAP EVENTS
+# =========================================================================
+def build_overlap_events(scan, ev, members, hazards, cfg):
+    """
+    Multi-hazard (MH) events: for each set, the area hit by all of the set's
+    hazards (core), grown through neighboring cells hit by 2 or more hazards.
+
+    Only the set's own hours count: each hazard's cells are those where it was
+    flagged (flagged hours only, not gap-filled ones) between the first and last
+    hour of the set's own (non-background) events.
+    1. Core cells: hit by every one of the set's hazards (not necessarily at the same
+       hour). Background hazards (e.g. heat) are required only with
+       extract.include_background. Sets need 2 or more such hazards.
+    2. Grow: add touching cells (spatial_connectivity) hit by 2 or more of the set's
+       hazards, at least one of them not background; background hazards (heat) count
+       as one of the two. Heat alone never qualifies. Repeat until nothing touches.
+    3. Each connected area that contains core cells is one MH event (cores that meet
+       through 2-hazard cells merge). Its time runs from the first to the last hour
+       a non-background hazard of the set was flagged in its cells. Events with at
+       most extract.drop_max_cells cells AND lasting at most extract.drop_max_hours
+       hours are dropped.
+    With extract.neighbors, each hazard also counts in the 8 cells around where it
+    was flagged.
+
+    Returns (mh table, mh_at, n_at, core_at, ev_mh): per flat cell-hour, mh_at = MH
+    event id (its cells, start to end; 0 = none), n_at = hazards flagged there inside
+    an MH event, core_at = 1 for core cells of an MH event; ev_mh = uid -> MH ids.
+    """
+    oc = cfg["extract"]
+    T, ny, nx = len(scan["time"]), len(scan["y"]), len(scan["x"])
+    ncell = ny * nx
+    bg = cfg["linking"]["background"]
+    sp = np.ones((3, 3), bool) if cfg["events"]["spatial_connectivity"] == 8 \
+        else ndimage.generate_binary_structure(2, 1)
+
+    lat = scan["lat"].ravel() if scan["lat"] is not None else None
+    lon = scan["lon"].ravel() if scan["lon"] is not None else None
+    evi = ev.set_index("uid")
+    mh_at = np.zeros(T * ncell, np.int32)
+    n_at = np.zeros(T * ncell, np.uint8)
+    core_at = np.zeros(T * ncell, np.uint8)
+    rows, ev_mh = [], defaultdict(list)
+    k, n_cores = 0, 0
+
+    for sid, g in members.groupby("set_id", sort=True):
+        sub = evi.loc[g["uid"].values]
+        sub = sub[sub["hazard"].isin(hazards)]
+        own = sub[~sub["hazard"].isin(bg)]
+        core_types = sorted(sub["hazard"].unique()) if oc["include_background"] \
+            else sorted(own["hazard"].unique())
+        if len(own) == 0 or len(core_types) < 2:
+            continue
+        s0, s1 = int(own["t0"].min()), int(own["t1"].max())     # the set's own hours
+        lo, hi = s0 * ncell, (s1 + 1) * ncell
+        hits, area = {}, {}
+        for h in sorted(sub["hazard"].unique()):
+            hidx = np.concatenate(sub.loc[sub["hazard"] == h, "hit_idx"].values)
+            hidx = hidx[(hidx >= lo) & (hidx < hi)]
+            if not len(hidx):
+                continue
+            hits[h] = hidx
+            a = np.zeros(ncell, bool)
+            a[hidx % ncell] = True
+            if oc["neighbors"]:
+                a = ndimage.binary_dilation(a.reshape(ny, nx), structure=np.ones((3, 3), bool)).ravel()
+            area[h] = a
+        if any(h not in area for h in core_types):
+            continue
+        # 1. core: hit by all core hazards
+        core = np.logical_and.reduce([area[h] for h in core_types])
+        if not core.any():
+            continue
+        # 2. grow through cells with 2+ hazards, at least one not background
+        n_all = np.sum([area[h] for h in area], axis=0)
+        n_own = np.sum([area[h] for h in area if h not in bg], axis=0) if any(
+            h not in bg for h in area) else np.zeros(ncell, int)
+        ok = ((n_all >= 2) & (n_own >= 1)) | core
+        lab, n = ndimage.label(ok.reshape(ny, nx), structure=sp)
+        lab = lab.ravel()
+        own_hits = np.unique(np.concatenate([hits[h] for h in hits if h not in bg]))
+        all_hits = np.unique(np.concatenate(list(hits.values())))
+        for c in np.unique(lab[core]):              # 3. areas that contain a core
+            n_cores += 1
+            cells = np.flatnonzero(lab == c)
+            idx_c = own_hits[np.isin(own_hits % ncell, cells)]
+            if not len(idx_c):
+                continue
+            t0, t1 = int(idx_c.min() // ncell), int(idx_c.max() // ncell)
+            if len(cells) <= oc["drop_max_cells"] and (t1 - t0 + 1) <= oc["drop_max_hours"]:
+                continue
+            k += 1
+            is_core = core[cells]
+            tt = np.arange(t0, t1 + 1)
+            span = (tt[:, None] * ncell + cells[None, :]).ravel()
+            mh_at[span] = k
+            core_at[(tt[:, None] * ncell + cells[is_core][None, :]).ravel()] = 1
+            in_span = all_hits[np.isin(all_hits % ncell, cells)
+                               & (all_hits >= t0 * ncell) & (all_hits < (t1 + 1) * ncell)]
+            cnt = np.zeros(len(in_span), np.uint8)
+            for h in hits:
+                cnt += np.isin(in_span, hits[h])
+            n_at[in_span] = np.maximum(n_at[in_span], cnt)
+            types = sorted(h for h in area if area[h][cells].any())
+            mem = [u for u, hidx in zip(sub.index, sub["hit_idx"])
+                   if np.isin(hidx[(hidx >= lo) & (hidx < hi)] % ncell, cells).any()]
+            for u in mem:
+                ev_mh[u].append(k)
+            tc = idx_c // ncell
+            per_t = np.bincount(tc - t0)
+            all_core = np.ones(len(idx_c), bool)    # all core hazards flagged at once
+            for h in core_types:
+                all_core &= np.isin(idx_c, hits[h])
+            yy, xx = np.divmod(cells, nx)
+            rows.append(dict(
+                mh_id=k, set_id=int(sid),
+                start=scan["time"][t0], end=scan["time"][t1], duration_hours=t1 - t0 + 1,
+                n_cells=len(cells), n_core_cells=int(is_core.sum()),
+                n_added_cells=int((~is_core).sum()), area_km2=len(cells) * CELL_KM2,
+                cell_hours=len(idx_c), peak_cells=int(per_t.max()),
+                peak_time=scan["time"][t0 + int(np.argmax(per_t))],
+                n_hazard_types=len(types), hazard_types="|".join(types),
+                core_hazard_types="|".join(core_types),
+                max_simultaneous=int(cnt.max()) if len(cnt) else 0,
+                hours_all_at_once=int(len(np.unique(tc[all_core]))),
+                centroid_lat=float(lat[cells].mean()) if lat is not None else np.nan,
+                centroid_lon=float(lon[cells].mean()) if lon is not None else np.nan,
+                y0=int(yy.min()), y1=int(yy.max()), x0=int(xx.min()), x1=int(xx.max()),
+                event_ids="|".join(evi.loc[u, "event_id"] for u in mem),
+                truncated=bool(t0 == 0 or t1 == T - 1)))
+    cols = ["mh_id", "set_id", "start", "end", "duration_hours", "n_cells", "n_core_cells",
+            "n_added_cells", "area_km2", "cell_hours", "peak_cells", "peak_time",
+            "n_hazard_types", "hazard_types", "core_hazard_types", "max_simultaneous",
+            "hours_all_at_once", "centroid_lat", "centroid_lon", "y0", "y1", "x0", "x1",
+            "event_ids", "truncated"]
+    mh = pd.DataFrame(rows, columns=cols)
+    print(f"  {n_cores} cores (areas hit by all of a set's hazards, grown through 2+ hazard "
+          f"cells) -> {len(mh)} MH events in {mh['set_id'].nunique() if len(mh) else 0} sets")
+    return mh, mh_at, n_at, core_at, {u: "|".join(str(x) for x in sorted(v)) for u, v in ev_mh.items()}
 
 
 # =========================================================================
 # 5. GRIDDED LABELS
 # =========================================================================
-def write_labels(out_dir, scan, ev, hazards, set_ntypes):
+def write_labels(out_dir, scan, ev, hazards, set_ntypes, extra=None):
     """
     One file per day, same grid/time as the flags:
       event_<hazard>  uid of the event covering the cell-hour (0 = none)
@@ -477,6 +639,8 @@ def write_labels(out_dir, scan, ev, hazards, set_ntypes):
                       of several sets meet, the set with most hazard types)
       mh_n_types      number of hazard types in that set (1 = single hazard)
       n_active        number of hazards with an event at the cell-hour
+      extra           {name: (flat array over time*ncell, description)}, e.g.
+                      mh_event (MH overlap event id) and n_overlap
     """
     T, ny, nx = len(scan["time"]), len(scan["y"]), len(scan["x"])
     ncell = ny * nx
@@ -533,6 +697,9 @@ def write_labels(out_dir, scan, ev, hazards, set_ntypes):
         ds["mh_n_types"].attrs = {"description": "hazard types in that set; >= 2 = multi-hazard event"}
         ds["n_active"] = (("time", "y", "x"), n_active.reshape(nt, ny, nx))
         ds["n_active"].attrs = {"description": "hazards with an event at this cell-hour"}
+        for name, (arr, desc) in (extra or {}).items():
+            ds[name] = (("time", "y", "x"), arr[lo_i:hi_i].reshape(nt, ny, nx))
+            ds[name].attrs = {"description": desc}
         if scan["lat"] is not None:
             ds["lat"] = (("y", "x"), scan["lat"])
             ds["lon"] = (("y", "x"), scan["lon"])
@@ -580,7 +747,7 @@ def build_events(scan, hazards, cfg, daily_dir=None, hazards_yml=None):
                 y0=int(yy.min()), y1=int(yy.max()), x0=int(xx.min()), x1=int(xx.max()),
                 nodata_frac=round(e["nodata_frac"], 4),
                 truncated=bool(e["t0"] == 0 or e["t1"] == T - 1),
-                t0=e["t0"], t1=e["t1"], cells=e["cells"], idx=e["idx"])
+                t0=e["t0"], t1=e["t1"], cells=e["cells"], idx=e["idx"], hit_idx=e["hit_idx"])
             if wx is not None:
                 vals = wx[e["hit_idx"]]
                 vals = vals[np.isfinite(vals)]
@@ -603,7 +770,8 @@ def build_sets(ev, links, background=(), split_quiet_hours=None):
     """
     ev = ev.copy()
     is_bg = dict(zip(ev["uid"], ev["hazard"].isin(set(background))))
-    core_links = links[[not (is_bg[a] or is_bg[b]) for a, b in zip(links["uid_a"], links["uid_b"])]]
+    core_links = links[np.array([not (is_bg[a] or is_bg[b])
+                                 for a, b in zip(links["uid_a"], links["uid_b"])], dtype=bool)]
     smap = connected_sets([u for u in ev["uid"] if not is_bg[u]], core_links)
     if split_quiet_hours:
         smap, n_split = split_quiet(smap, dict(zip(ev["uid"], ev["t0"])),
@@ -680,21 +848,25 @@ def run(flag_dir, out_dir, config=DEFAULT_CONFIG, start=None, end=None,
     hazards = select_hazards(scan, cfg["include"], cfg["exclude"])
     print(f"{len(scan['files'])} flag files, {len(scan['time'])} hours, hazards: {', '.join(hazards)}")
 
-    print("1/4 single-hazard events")
+    print("1/5 single-hazard events")
     ev, attrition = build_events(scan, hazards, cfg, daily_dir, hazards_yml)
     if ev.empty:
         print("No events found.")
         return None
 
-    print("2/4 links")
+    print("2/5 links")
     ny, nx = len(scan["y"]), len(scan["x"])
     links = find_links(ev, cfg, ny, nx)
     print(f"  {len(links)} links")
 
-    print("3/4 sets")
+    print("3/5 sets")
     lk = cfg["linking"]
     ev, sets, members = build_sets(ev, links, lk["background"], lk.get("split_quiet_hours"))
     set_ntypes = dict(zip(sets["set_id"], sets["n_hazard_types"]))
+
+    print("4/5 extract MH events: core hit by all of a set's hazards, grown through 2+ hazards")
+    mh, mh_at, n_at, core_at, ev_mh = build_overlap_events(scan, ev, members, hazards, cfg)
+    ev["mh_ids"] = ev["uid"].map(ev_mh).fillna("")
 
     # ---- tables ----
     uid2id = dict(zip(ev["uid"], ev["event_id"]))
@@ -705,31 +877,40 @@ def run(flag_dir, out_dir, config=DEFAULT_CONFIG, start=None, end=None,
     ev["set_n_hazard_types"] = ev["set_id"].map(set_ntypes)
     deg = pd.concat([links["uid_a"], links["uid_b"]]).value_counts()
     ev["n_links"] = ev["uid"].map(deg).fillna(0).astype(int)
-    table_cols = [c for c in ev.columns if c not in ("cells", "idx", "t0", "t1")]
+    table_cols = [c for c in ev.columns if c not in ("cells", "idx", "hit_idx", "t0", "t1")]
     ev[table_cols].to_csv(os.path.join(out_dir, "events.csv"), index=False)
     links.to_csv(os.path.join(out_dir, "links.csv"), index=False)
     sets.to_csv(os.path.join(out_dir, "sets.csv"), index=False)
     members.to_csv(os.path.join(out_dir, "set_members.csv"), index=False)
     attrition.to_csv(os.path.join(out_dir, "event_attrition.csv"), index=False)
+    mh.to_csv(os.path.join(out_dir, "mh_events.csv"), index=False)
 
     if write_grids:
-        print("4/4 gridded labels")
-        write_labels(out_dir, scan, ev, hazards, set_ntypes)
+        print("5/5 gridded labels")
+        write_labels(out_dir, scan, ev, hazards, set_ntypes, extra={
+            "mh_event": (mh_at, "id of the MH event (mh_events.csv): its cells, from its "
+                                "start to its end; 0 = none"),
+            "n_overlap": (n_at, "number of the set's hazards flagged at this cell-hour "
+                                "inside an MH event; 0 = none"),
+            "mh_core": (core_at, "1 = core cell of an MH event (hit by all of the set's "
+                                 "hazards), 0 = added cell or no MH event")})
 
     # ---- summary ----
     hubs = ev.nlargest(3, "n_links")
     print("Most-linked events (possible hubs): " + ", ".join(
         f"{r.event_id} ({r.n_links} links, {r.duration_hours} h)" for r in hubs.itertuples()))
-    mh = sets[sets["is_multihazard"]]
-    print(f"\n{len(ev)} events, {len(links)} links, {len(sets)} sets, {len(mh)} multi-hazard")
+    mhs = sets[sets["is_multihazard"]]
+    print(f"\n{len(ev)} events, {len(links)} links, {len(sets)} sets, {len(mhs)} multi-hazard sets, "
+          f"{len(mh)} MH events")
     if len(mh):
-        print("Most common hazard combinations:")
+        print("Most common MH event combinations:")
         print(mh["hazard_types"].value_counts().head(10).to_string())
-    return dict(events=ev[table_cols], links=links, sets=sets, members=members, attrition=attrition)
+    return dict(events=ev[table_cols], links=links, sets=sets, members=members,
+                attrition=attrition, mh_events=mh)
 
 
 if __name__ == "__main__":
-    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V2"
+    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V3"
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--flag_dir", default=f"{PATH}/hazard_flags")
     p.add_argument("--out_dir", default=f"{PATH}/events")

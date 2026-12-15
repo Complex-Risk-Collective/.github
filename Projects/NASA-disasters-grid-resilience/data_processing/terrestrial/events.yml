@@ -10,52 +10,84 @@
 # Which flags to use: "hazards" (kind = hazard, as in hazard_count),
 # "all" (also context flags such as convective_storm), or a list of names.
 include: hazards
-exclude: [low_visibility]   # flags not used for events (mostly fog over the ocean)
+exclude: []                 # low_visibility is a context flag now
 
 # ---------------------------------------------------------------------------
-# 1. Single-hazard events: flagged cell-hours that touch in space and time
+# 1. Single-hazard events: connected components labeling
 # ---------------------------------------------------------------------------
+# Built for each hazard separately, in this order:
+#   1. Fill gaps: in each cell, a break of up to gap_hours between two flagged
+#      hours is filled in, so the event does not split.
+#   2. Connect: a flagged cell is in the same event as any flagged cell among its
+#      8 neighbors in the same hour (spatial_connectivity) and, with allow_drift,
+#      among the same cell and its 8 neighbors one hour before and after.
+#   3. Drop small events: an event is dropped if it has at most drop_max_cells
+#      cells AND lasts at most drop_max_hours hours.
+# Defaults apply to every hazard unless changed under per_hazard.
 events:
-  spatial_connectivity: 8   # 8 = cells touching at edges or corners, 4 = edges only
-  allow_drift: true         # a cell at hour t joins neighbours at t-1 / t+1,
-                            # so a moving storm stays one event
+  spatial_connectivity: 8   # look at the 8 nearest neighbors of a flagged cell in the same hour:
+                            # if any is flagged for the same hazard, they're in the same event
+                            # (4 = only above, below, left, right)
+  allow_drift: true         # also look at the same cell and its 8 neighbors one hour before and
+                            # after: if any is flagged, they're in the same event (moving storms)
   defaults:                 # any of these can be overridden per hazard below,
                             # as can spatial_connectivity, allow_drift and
                             # split_daily_at_utc (cut events at this UTC hour each day)
-    gap_hours: 1            # fill breaks of up to this many hours in a cell
-                            # (absent or no data) so an event does not split
-    min_cells: 1            # minimum footprint (distinct grid cells)
-    min_cell_hours: 2       # minimum number of flagged cell-hours
-    min_duration_hours: 1   # minimum time from first to last flagged hour
+    gap_hours: 1            # if a cell is off for up to this many hours between two flagged
+                            # hours, the gap is filled so the event doesn't split
+    drop_max_cells: 1       # drop events with at most this many cells
+    drop_max_hours: 1       # AND lasting at most this many hours
   per_hazard:               # overrides of the defaults, per hazard
-    heat:                   # heat index drops at night: bridge the night so a
+    extreme_heat:           # heat drops at night: bridge the night so a
       gap_hours: 18         # multi-day heat episode stays one event
-      min_duration_hours: 3
-    freeze:                 # cold nights: keep each night its own event
-      gap_hours: 6          # (18 h joined every night into month-long events)
-      min_duration_hours: 3
-    lightning:              # (context flag now; used only with include: all)
-                            # summer storms touch each other every afternoon and
-      min_cell_hours: 3     # chain into the night and the next day: one lightning
-      gap_hours: 0          # "event" grew to 1,400 cells over 6 days. Cut events at
-      split_daily_at_utc: 15  # the daily convective minimum (~15 UTC = 10 am CDT)
+      drop_max_cells: 1
+      drop_max_hours: 2
+    extreme_cold:           # coldest at night: keep each night its own event
+      gap_hours: 6          # (rule carried over from freeze; check on a cold wave)
+      drop_max_cells: 1
+      drop_max_hours: 2
+    # context flags, used only with include: all
+    lightning:              # summer storms touch each other every afternoon and
+      drop_max_cells: 1     # chain into the night and the next day: one lightning
+      drop_max_hours: 2     # "event" grew to 1,400 cells over 6 days. Cut events
+      gap_hours: 0          # at the daily convective minimum
+      split_daily_at_utc: 15  # (~15 UTC = 10 am CDT)
     heavy_rain_72h:         # a 72-h total stays on for days, so nearby rain
       gap_hours: 0          # systems overlap; keep their joins as tight as possible
       allow_drift: false
       spatial_connectivity: 4
 
 # ---------------------------------------------------------------------------
-# 2. Links and multi-hazard events
+# 2. Links and sets: MYRIAD
 # ---------------------------------------------------------------------------
 # Two events of different hazards are linked when they are in the same grid cell
 # in the same hour. Linked events form a group; a group with >= 2 hazard types
 # is a multi-hazard (MH) event.
 linking:
-  lag_hours:                # the only lagged link: rain first, flood later, same cell
-    heavy_rain_72h:
-      flash_flood: 24
-  background:               # states that stay on for days: they never join events
-    [heavy_rain_72h, heat]  # into a group (they would link storms days apart), but
-                            # are attached to, and listed with, the MH events they touch
-  split_quiet_hours: 24     # split a group where none of its events is active for
-                            # more than 24 h; null = off. A case can override it.
+  lag_hours: {}             # link events that don't overlap in time: {a: {b: hours}} links them if
+                            # b starts in a cell within that many hours after a was last there
+  background: [extreme_heat]  # can't connect two events into one set; listed with the sets it
+                            # overlaps but not counted as a hazard type
+  split_quiet_hours: 24     # split a set where none of its events is active for more than this many hours
+
+# ---------------------------------------------------------------------------
+# 3. Extract multi-hazard events from sets: connected components+Canny edge detector
+# ---------------------------------------------------------------------------
+# A set is the whole linked system; an MH event is the area around where all of the
+# set's hazards hit. Built for each set separately, from its own hours only (first to
+# last hour of its non-background events), using flagged hours only, in this order:
+#   1. Core: cells hit by every one of the set's hazards, not necessarily at the same
+#      hour.
+#   2. Grow: add touching cells (spatial_connectivity above) hit by 2 or more of the
+#      set's hazards. Heat counts as one of the two, but heat alone never does.
+#      Repeat until no such cell touches the area.
+#   3. Each grown area that contains core cells is one MH event; cores that meet
+#      through 2-hazard cells become one event. It lasts from the first to the last
+#      hour a non-background hazard was flagged in its cells. An MH event is dropped
+#      if it has at most drop_max_cells cells AND lasts at most drop_max_hours hours.
+extract:
+  include_background: false # true = core cells must also have heat (background hazards)
+  neighbors: false          # true = a hazard also counts in the 8 cells around where it was flagged
+  drop_max_cells: 1         # drop MH events with at most this many cells
+  drop_max_hours: 1         # AND lasting at most this many hours
+

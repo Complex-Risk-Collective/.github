@@ -244,7 +244,7 @@ def run(flag_dir, out_dir, metrics=("days", "frac"), boundaries=None):
 
 
 if __name__ == "__main__":
-    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V3_do_not_use"
+    PATH = "/Volumes/MLIA_active_data/gridresilience/data/terrestrial/V3"
     p = argparse.ArgumentParser()
     p.add_argument("--flag_dir", default=f"{PATH}/hazard_flags")
     p.add_argument("--out_dir", default=f"{PATH}/hazard_flags/hazard_maps")
