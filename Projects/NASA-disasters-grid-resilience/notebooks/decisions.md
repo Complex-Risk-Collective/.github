@@ -5,7 +5,7 @@
 >
 > This file should capture key decisions made during development, especially decisions that emerge from the multi-hazard, grid-impact, and data-processing experiments.
 
-This is a living record of consequential choices, not a transcript of every experiment. Statuses are **confirmed**, **provisional**, and **open**. A confirmed entry is supported by code, a diagnostic, or an explicit project choice; a provisional entry is useful for current work but still needs validation; an open entry has not been settled. Dates refer to the development history available in the repository and indexed Copilot sessions as of 2026-08-26.
+This is a living record of consequential choices, not a transcript of every experiment. Statuses are **confirmed**, **provisional**, **open**, and **superseded**. A confirmed entry is supported by code, a diagnostic, or an explicit project choice; a provisional entry is useful for current work but still needs validation; an open entry has not been settled. This record reflects repository and indexed-chat evidence reviewed through 2026-12-17.
 
 ## Scientific Foundation
 
@@ -32,7 +32,19 @@ The project has not settled the weighting, interaction terms, thresholds, or val
 
 ### Confirmed: CONUS analysis grid
 
-Current CONUS work uses a 50 km projected grid in EPSG:5070, with approximately 25 to 50 degrees north and -125 to -65 degrees longitude. `AnalysisGridTemplate` creates or loads this representation, and `data/analysis_grid_CONUS_50km.nc` is the local repository copy.
+Current CONUS work uses a 50 km projected grid in EPSG:5070. Grid identity is versioned explicitly and must be recorded on every derived product:
+
+| Grid version | Dimensions (`y` x `x`) | Status |
+| --- | ---: | --- |
+| V1 | 55 x 104 | Legacy; local file `data/analysis_grid_CONUS_50km.nc`. |
+| V2 | 67 x 107 | Legacy; local file `data/analysis_grid_CONUS_50km_v1.nc` (historical filename suffix is misleading). Existing Eagle-I gridded products use this grid. |
+| V3 | 68 x 110 | Canonical current grid; external file under `data/terrestrial_weather/V3/analysis_grid_CONUS_50km_v1.nc`. June 2024 V3 experiment uses this grid. |
+
+Do not treat matching resolution or a shared basename as evidence that grids are equivalent. Product metadata/manifests should include the explicit version, dimensions, and preferably coordinate fingerprint or source-grid hash.
+
+### Confirmed: V3 grid authority and Eagle-I reprocessing requirement (2026-12-17)
+
+V3 is the canonical grid for current analysis; V1 and V2 are legacy. Reprocess the Eagle-I gridded mapping and 2024-2025 products on V3 before using those gridded products alongside V3 hazard data. The county-native Eagle-I panel is not itself tied to this grid choice.
 
 ### Provisional: common xarray dimensions
 
@@ -43,6 +55,14 @@ The intended common dimensions are `time`, `y`, and `x`. SWDI currently arrives 
 Source data include hourly weather, daily wildfire products, event observations, and geoelectric time series. The effective resolution for event identification and network impact analysis is not one universal value yet; it must be chosen per use case and documented with the aggregation rule.
 
 ## Hazard Definitions and Inputs
+
+### Confirmed: current multihazard catalogue status (2026-12-17)
+
+The older full-period 2024-2025 catalogue is out of date and unvalidated. The June 2024 V3 run is a completed bounded experiment used to test candidate terrestrial-weather definitions and event-linking choices; it is not a validated production catalogue. Continue validating terrestrial-weather definitions and updating the input data before replacing the older full-period catalogue.
+
+### Confirmed: parallel Whisker analysis continues (2026-12-17)
+
+Whisker Labs analyses remain active alongside multihazard database development. Whisker stress/response work and the database are related project activities, but neither replaces the other. The proposed distribution-to-transmission chain remains a scientific hypothesis requiring multi-dataset exploration.
 
 ### Open: evaluate terrestrial-weather V2 before declaring source fixes (2026-10-29)
 
@@ -415,9 +435,13 @@ Before production frequency and hotspot claims, the project needs stratified cas
 
 The current notebook can export event counts, event footprints, centroids, pair links, ordered sequences, native intensity, and preliminary group summaries. Hotspot analysis and cross-hazard intensity comparisons are intentionally deferred until a validated database has been generated. Production hotspot outputs should distinguish event count, occupied-cell recurrence, affected-area exposure, and valid-observation time, and should retain the hazard combination and lag definition used.
 
-### Open: full-period generation gate
+### Superseded: older full-period 2024-2025 catalogue
 
-Full 2024-2025 generation should wait until the event-object validation layer is reviewed and the hail/lightning source status is handled explicitly. The first release may proceed without lightning, with MESH used as a clearly labeled hail proxy and space-weather regridding/provenance limitations explicitly flagged. Missing or unusable source fields must not be converted into zero hazard. Every production record should preserve source availability, cadence, threshold version, event-definition version, and lag-matrix version.
+The previously generated full-period 2024-2025 MYRIAD catalogue is legacy, out of date, and unvalidated under the current hazard-definition work. Preserve its provenance for comparison, but do not cite it as a current validated database. The latest June 2024 V3 experiment is a bounded test, not a replacement full-period release.
+
+### Open: current full-period generation gate
+
+Rebuild a current 2024-2025 catalogue only after candidate hazard definitions and event-object validation are reviewed and hail/lightning source status is handled explicitly. The first release may proceed without lightning, with MESH used as a clearly labeled hail proxy and space-weather regridding/provenance limitations explicitly flagged. Missing or unusable source fields must not be converted into zero hazard. Every product must preserve grid version, source availability, cadence, threshold version, event-definition version, and lag-matrix version.
 
 ### Open: event-object validation standard
 
@@ -496,13 +520,17 @@ This inventory is provisional and should be updated as data sources are acquired
 
 ## Reproducibility and Workflow
 
+### Confirmed: dashboard branch boundary (2026-12-17)
+
+`hazard_explorer` is a dashboard being developed on another GitHub branch and has not been merged into this project branch. Do not treat its editor contents or assumed interfaces as part of the current codebase until it is merged.
+
 ### Provisional: canonical conda specification
 
 The root `environment.yml` is now the curated GitHub-facing project specification, with default creation name `nasa-grid-resilience` and Python 3.10. The user's existing local `spwxr_network_new` environment remains the working environment and does not need to share the YAML name. `src/environment.yml` (`grid_resilience`, Python 3.9) and `data_processing/multi-haz.yml` (`multi-haz`, Python 3.10) are retained as older or alternative records. This specification should be checked against the actually imported packages and notebook kernels before being treated as a reproducibility release.
 
 ### Provisional: terrestrial-weather processing boundary
 
-`data_processing/` currently refers primarily to the terrestrial-weather processing work that produces daily files in `/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather`. The intended future name is `terrestrial_weather_data_processing/`, but the rename is deferred until imports and notebook callers can be updated together.
+`data_processing/` originated as the terrestrial-weather processing area and produces daily files under `/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather`. It now also contains Eagle-I, GeoE, OMNI/SuperMAG, and bounded multihazard experiment modules. The intended terrestrial-weather subset name is `terrestrial_weather_data_processing/`; the move remains deferred until imports and callers can be migrated together.
 
 ### Open: canonical processing hierarchy
 
@@ -518,7 +546,11 @@ Daily NetCDF outputs and incremental/event-window runs are the practical working
 
 ### Open: reproducibility package
 
-There is no visible automated test suite, CI workflow, portable path configuration, or fully locked application-level release. A future reproducibility decision should cover environment, data manifests, configuration, provenance, and tests.
+The repository currently has seven offline test modules; 75 tests passed in `spwxr_network_new` on 2026-12-17, with one NumPy binary-compatibility warning. No CI workflow or fully locked application-level release was identified. A future reproducibility decision should cover environment, data manifests, configuration, provenance, and continuous test execution.
+
+### Open: legacy derived-data cleanup
+
+Inventory old full-period catalogue files and other superseded derived outputs. Identify their grid version, dependencies, and reproducibility value before archiving or deleting. Preserve raw/source datasets and manifests; do not perform broad cleanup without a specific inventory and retention decision.
 
 ## How to Add a Decision
 

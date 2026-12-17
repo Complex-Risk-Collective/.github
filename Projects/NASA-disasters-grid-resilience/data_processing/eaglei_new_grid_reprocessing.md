@@ -2,12 +2,14 @@
 
 Completed 2026-11-05 using `eaglei_grid_pipeline.py`, with
 `data/analysis_grid_CONUS_50km_v1.nc` (67 y × 107 x, EPSG:5070).
+This is the project's **V2** grid; the `_v1` filename suffix is historical and
+must not be used as its grid-version label.
 The legacy annual products and legacy mapping tables were not overwritten.
 The historical `aggregate_eagle-i.py` is not part of this production path.
 
-> **Pending reprocessing (updated 2026-11-12):** The Eagle-I grids documented
-> below were generated for the analysis grid that existed on **November 3**
-> (67 × 107). They have **not** been regenerated for the later V3 grid at
+> **Pending reprocessing (updated 2026-12-17):** The Eagle-I grids documented
+> below were generated on **V2** (67 × 107), the analysis grid that existed on
+> November 3. They have **not** been regenerated for the canonical V3 grid at
 > `/Users/ryanmc/Documents/NASA_JPL/Projects/NaturalHazards/NASA ROSES Disasters 2025-2027/data/terrestrial_weather/V3/analysis_grid_CONUS_50km_v1.nc`
 > (68 × 110), which extends far enough east to cover all of Washington County,
 > Maine. The current products retain the earlier grid's approximately 69.8%
@@ -17,6 +19,11 @@ The historical `aggregate_eagle-i.py` is not part of this production path.
 > grid coordinates.
 
 ## Outputs and reruns
+
+The products below are V2 products. The historical output-directory name ends
+in `_v1`, but that suffix is not the version label; include `grid_version=V2`
+and the 67 x 107 dimensions in any derived tables or manifests that refer to
+these files. New V3 outputs should use a separate versioned path and metadata.
 
 Output root:
 `/Users/ryanmc/Documents/Conferences/Jack_Eddy_Symposium_2022/dev/outage_data/EAGLE-I/processed/analysis_grid_CONUS_50km_v1/`

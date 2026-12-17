@@ -1,6 +1,6 @@
 # Multihazard Database Plan and Task List
 
-This file is the working checkpoint for the MYRIAD-informed multihazard database. Keep it updated whenever a task is completed, a blocker is discovered, or the scientific definition changes. It is intentionally concise so future sessions can recover context without replaying long chats.
+This file is the operational checkpoint for the MYRIAD-informed multihazard database. Keep it updated whenever a task is completed, a blocker is discovered, or the scientific definition changes. Durable system structure and decisions are summarized separately in `architecture.md` and `decisions.md`.
 
 Statuses: `todo`, `in_progress`, `blocked`, `done`, `deferred`.
 
@@ -11,6 +11,14 @@ Statuses: `todo`, `in_progress`, `blocked`, `done`, `deferred`.
 
 The Eagle-I/GeoE distribution-shift experiment belongs only to track 2. Its scientific estimand and controls are space-weather-specific. Reuse generic software only where valid; do not propagate its threshold method to other hazards.
 
+Whisker Labs analyses continue as an additional grid-impact workstream alongside multihazard database development. Whisker stress/response analyses are ongoing and are not replaced by the database work.
+
+## Grid Version and Product Provenance
+
+V3 (68 x 110, EPSG:5070, 50 km) is the canonical grid for current analysis. V1 (55 x 104) and V2 (67 x 107) are legacy. Every derived data product must identify its grid version; include dimensions and preferably a coordinate fingerprint in manifests/metadata. Do not infer the version from a filename suffix.
+
+The June 2024 V3 experiment uses V3. Existing Eagle-I gridded 2024-2025 products use V2 and must be reprocessed onto V3 before spatially aligned hazard-impact analysis. This is separate from the county-native Eagle-I panel.
+
 ## Current Priorities
 
 1. Review the completed June 2024 terrestrial-weather V3 experiment below, especially event fragmentation, long objects, reference coverage, and independent event cases before adopting its candidate definitions. Preserve earlier V2 comparisons as historical processing diagnostics.
@@ -18,12 +26,14 @@ The Eagle-I/GeoE distribution-shift experiment belongs only to track 2. Its scie
 3. Replace fixed-exceedance percentile hazard definitions with physically meaningful definitions and validate individual-hazard event objects.
 4. Preserve pairwise evidence separately from multihazard groups.
 5. Use impact observations as one evaluation source, not a required or sufficient validation target. A positive Eagle-I/GeoE shift is not a database readiness requirement.
+6. Reprocess the Eagle-I gridded 2024-2025 products from V2 to canonical V3 before aligned hazard-impact analysis.
+7. Inventory and clean up legacy derived database outputs. Mark the older full-period 2024-2025 catalogue out of date and unvalidated; preserve manifests/provenance and do not delete raw source data as part of cleanup.
 
 Standalone V2 case-comparison workspace: [terrestrial_hazard_v2_validation.ipynb](terrestrial_hazard_v2_validation.ipynb). The MYRIAD notebook has exploratory case-window diagnostics and stored California atmospheric-river/Southern Illinois results, but those use the older product and include a failed optional diagnostic execution; stored detections are not V2 ground truth.
 
 ## June V3 Empirical Checkpoint (2026-12-01)
 
-Completed a bounded 720-hour candidate production experiment, not promotion of new definitions to the validated MH DB. [Report, definitions, and artifacts](../output/production/june2024_v3_empirical_20261201_run02/REPORT.md). Runner: [june_hazard_experiment.py](../data_processing/june_hazard_experiment.py); rendering: [plot_june_hazard_experiment.py](../data_processing/plot_june_hazard_experiment.py). The original production pipeline and source data are unchanged. The earlier directory without `_run02` contains only the aborted first attempt's definitions, not completed results.
+Completed a bounded 720-hour candidate-definition test, not promotion of new definitions to the validated MH DB. The older full-period 2024-2025 catalogue is out of date and unvalidated; this June run is not a replacement full-period release. [Report, definitions, and artifacts](../output/production/june2024_v3_empirical_20261201_run02/REPORT.md). Runner: [june_hazard_experiment.py](../data_processing/june_hazard_experiment.py); rendering: [plot_june_hazard_experiment.py](../data_processing/plot_june_hazard_experiment.py). The original production pipeline and source data are unchanged. The earlier directory without `_run02` contains only the aborted first attempt's definitions, not completed results.
 
 - **Applied:** V3 maximum hourly QPE >= max(25 mm, wet-hour p95), >=20 wet reference hours; maximum gust >=25.7 m/s with one-hour hazards retained; mean-temperature June p99/p1 with three-hour persistence against June 2024+2025 mean RTMA. Separate three-day heatwave/coldwave and six-hour sustained-wind tags. One-to-one patch tracking, no gap bridging, single-cell objects retained, no group-span cap.
 - **GeoE:** >=100 mV/km for five consecutive native minutes; >=90% minute coverage per hour. Uniform legacy model across June; cleaned model compared separately for June 28-29. A provisional support-screened branch requires interpolation vertices within 500 km of a reported observatory, >=80% of daily p90 nobs, and no roster transition within +/-10 sampled minutes. No amplitude clipping or interpretation of unknown legacy Quality codes. Raw and screened branches retained.
@@ -49,7 +59,10 @@ Completed a bounded 720-hour candidate production experiment, not promotion of n
 | in_progress | Revisit extreme-wind definition | June V3 tests maximum gust >=25.7 m/s without excluding brief hazards; sustained >=17.5 m/s for six hours is separate. Do not transfer legacy cell-mean semantics to V3 maxima. |
 | in_progress | Revisit extreme-heat/cold definitions | June V3 tests mean-temperature p99/p1 with three hours, plus separate three-day wave tags; short June 2024+2025 baseline and missing southern reference require review. |
 | todo | Run event-object validation by hazard | Stratify short/typical/long/broad/high-intensity events; review physical coherence. |
-| todo | Rebuild full 2024-2025 event database after threshold revisions | Preserve source availability, threshold version, event-definition version, and lag-matrix version. |
+| todo | Rebuild current 2024-2025 event database after threshold revisions | The prior full-period catalogue is legacy, out of date, and unvalidated. Preserve source availability, grid version, threshold version, event-definition version, and lag-matrix version. |
+| todo | Inventory/archive legacy derived outputs | Identify obsolete outputs, provenance, and dependencies before removal; preserve raw sources and decision-relevant artifacts. |
+| todo | Reprocess Eagle-I gridded products on V3 | Existing 2024-2025 grids use V2; rebuild mapping and both annual products on V3. |
+| todo | Enforce grid-version provenance | Audit derived-product writers and manifests for an explicit V1/V2/V3 label, dimensions, and coordinate fingerprint; do not rely on filenames alone. |
 | todo | Compare strict shared-cell vs adjacency-halo pair linking | Keep pair evidence separate; do not treat giant connected components as physical events by default. |
 | todo | Add group evidence diagnostics | Duration, direct-link density, bridge events, shortest paths, spatial dispersion, event degree, compressed hazard runs. |
 | todo | Produce frequency and hotspot products only after validation | Distinguish event count, occupied-cell recurrence, exposure area, and valid-observation time. |

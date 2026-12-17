@@ -9,7 +9,7 @@
 
 This is the NASA Disasters 2025-2027 project *Enhancing Power Grid Resilience through Multi-Hazard Analyses and Dynamic Responses*. The work quantifies risk to the electric grid from compounding space weather, terrestrial weather, and wildfire hazards, then develops decision-support products with utility, regional, and national grid partners.
 
-The implementation is research software organized around a shared CONUS 50 km grid, graph-based power-grid analysis, xarray datasets, and notebook-led experiments. The project is exploratory. Do not describe a scaffold, diagnostic, or notebook output as a validated operational result without evidence.
+The implementation combines tested processing pipelines, graph-based power-grid analysis, xarray datasets, and notebook-led experiments. Multihazard database development, space-weather/grid-impact analysis, and Whisker Labs analyses are concurrent activities. Do not describe a candidate definition, scaffold, diagnostic, or notebook output as a validated operational result without evidence.
 
 ## Start-of-Session Routine
 
@@ -18,12 +18,13 @@ The implementation is research software organized around a shared CONUS 50 km gr
 3. Inspect the target notebook or module locally before proposing changes. Preserve the user's current notebook edits and outputs.
 4. Check the actual input files, dates, coordinate names, execution state, and output paths. State uncertainty when a conclusion depends on retained notebook output.
 5. Use the user's locally maintained `spwxr_network_new` conda environment when running Python or notebooks. The root `environment.yml` is the GitHub-facing reproducibility specification and defaults to an independent environment named `nasa-grid-resilience`; the names do not need to match. Treat `src/environment.yml` and `data_processing/multi-haz.yml` as older records, not interchangeable current environments.
+6. Confirm the grid version for every input and derived product. Current analysis uses V3 (68 x 110); V1 (55 x 104) and V2 (67 x 107) are legacy. Do not infer the version from filenames. Eagle-I gridded products use V2 and need reprocessing before spatial combination with V3 hazards.
 
 ## Working Conventions
 
 - Prefer small, reversible changes that match existing notebook and module patterns.
 - Keep exploratory work in notebooks; move stable, reusable ingestion or transformation logic into `data_processing/` only when the interface is clear.
-- Use the existing `AnalysisGridTemplate` and EPSG:5070 representation unless a documented decision changes the spatial basis.
+- Use canonical grid V3 (68 x 110, EPSG:5070, 50 km) for current spatial analysis. Record grid version, dimensions, and preferably coordinate fingerprint in every derived product and manifest.
 - Normalize shared dimensions and coordinates before xarray merges. The intended common names are `time`, `y`, and `x`; inspect source metadata rather than assuming.
 - Normalize Eagle-I county FIPS and Census/TIGER GEOID as strings, zero-padded to five characters, before merging.
 - Treat timestamps as a scientific input. Check UTC versus local time, epoch decoding, daylight-saving transitions, and the time window used by each source.
@@ -32,6 +33,9 @@ The implementation is research software organized around a shared CONUS 50 km gr
 - Do not delete raw or cached data to make a workflow pass. Explain cleanup behavior when a processing function removes downloaded files.
 - Use absolute external paths exactly as documented when working on this machine, but identify them as non-portable and do not invent replacements.
 - Do not run long downloads, full-year generation, or expensive tuning sweeps without confirming the intended date range and input coverage.
+- Treat the older full-period 2024-2025 MYRIAD catalogue as out of date and unvalidated. The June 2024 V3 run is a bounded candidate-definition test, not a validated replacement catalogue.
+- Preserve source data. For legacy derived-output cleanup, inventory provenance and dependencies first; do not delete broad sets of outputs without an explicit retention decision.
+- `hazard_explorer` is being developed on another GitHub branch and is not available here unless and until merged. Do not assume its files or interfaces exist in this branch.
 
 ## Analysis Standards
 
@@ -65,7 +69,7 @@ When proposing a risk surface for voltage/frequency instability, outage, islandi
 
 ## Current Boundaries
 
-The canonical 50 km grid is established for current work, but the final multi-hazard score and network projection method remain open. Wildfire source selection and stakeholder product validation also remain provisional or open. The 2026-08-26 coverage gap that previously blocked an unqualified full 2024-2025 MYRIAD run (missing 2024 terrestrial-weather and geoelectric days, absent 2025 files) has since been filled; see `architecture.md`'s Known Architectural Constraints and `decisions.md` for the resolved coverage record.
+Grid V3 is the current canonical spatial basis; Eagle-I gridded products remain on V2 pending reprocessing. Terrestrial-weather hazard definitions and derived data continue to evolve. The older 2024-2025 multihazard catalogue is out of date and unvalidated; the June V3 experiment is a bounded test. Whisker analyses remain active in parallel. See [architecture.md](architecture.md), [decisions.md](decisions.md), and [multihazard_database_plan.md](multihazard_database_plan.md) for current state and task details.
 
 ## Natural Breakpoints
 
